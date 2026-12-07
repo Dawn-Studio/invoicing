@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/Dawn-Studio/invoicing/discussions/categories/q-a
+    about: Ask how to do something, or get help setting up.
+  - name: Ideas
+    url: https://github.com/Dawn-Studio/invoicing/discussions/categories/ideas
+    about: Share and vote on ideas before they become feature requests.
+  - name: Report a security vulnerability
+    url: https://github.com/Dawn-Studio/invoicing/security/advisories/new
+    about: Please report security problems privately, not as an issue.

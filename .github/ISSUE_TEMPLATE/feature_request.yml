@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest something Invoicing should do.
+labels: ["enhancement", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For open-ended ideas, a [discussion](https://github.com/Dawn-Studio/invoicing/discussions/categories/ideas) is often a better start.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem or the job, not the solution yet.
+      placeholder: Every month I bill the same three clients for a retainer, and I recreate each invoice by hand…
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would help?
+      description: How you imagine it working.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+      description: Workarounds, or other apps that do this well.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to work on this myself

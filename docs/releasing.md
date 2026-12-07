@@ -52,6 +52,26 @@ There's no Apple Developer ID or Windows code-signing certificate yet, so:
 Signing and notarization (and with them, automatic updates on macOS) are planned; see E11 in
 `docs/epics.md`.
 
+## Turning on macOS signing
+
+The release workflow signs and notarizes the Mac builds as soon as these repository secrets
+exist (Settings → Secrets and variables → Actions). Until then it builds ad-hoc signed, as above.
+
+| Secret                       | What it is                                                                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAC_CERTIFICATE_P12_BASE64` | The **Developer ID Application** certificate and its private key, exported from Keychain as `.p12`, then `base64 -i cert.p12 \| pbcopy` |
+| `MAC_CERTIFICATE_PASSWORD`   | The password chosen when exporting the `.p12`                                                                                           |
+| `APPLE_API_KEY_P8`           | App Store Connect → Users and Access → Integrations → Team Keys: a key with the _Developer_ role, the `.p8` file's contents             |
+| `APPLE_API_KEY_ID`           | That key's ID                                                                                                                           |
+| `APPLE_API_ISSUER`           | The Issuer ID shown above the keys                                                                                                      |
+
+With the certificate set, the workflow builds with hardened runtime and electron-builder's
+default Electron entitlements, then notarizes with the API key. Once a signed release is out,
+macOS can install updates itself: allow it in `canInstall` in
+`apps/desktop/src/main/updates.ts` and drop the "unsigned" notes above and in the README.
+
+Windows signing isn't wired up yet. The cheapest route is Azure Trusted Signing; electron-builder supports it through `win.azureSignOptions`.
+
 ## Building locally
 
 ```sh
