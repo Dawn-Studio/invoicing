@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/desktop/build/icon.png" width="112" height="112" alt="Invoicing app icon">
+  <img src=".github/assets/icon.png" width="112" height="112" alt="Invoicing app icon">
 </p>
 
 <h1 align="center">Invoicing</h1>
@@ -21,16 +21,16 @@
 
 <p align="center">
   <a href="https://github.com/Dawn-Studio/invoicing/actions/workflows/ci.yml"><img src="https://github.com/Dawn-Studio/invoicing/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Dawn-Studio/invoicing?color=7c3aed" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Dawn-Studio/invoicing?color=6e56cf" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-555" alt="macOS, Windows and Linux">
-  <a href="https://github.com/Dawn-Studio/invoicing/stargazers"><img src="https://img.shields.io/github/stars/Dawn-Studio/invoicing?style=flat&color=7c3aed" alt="GitHub stars"></a>
+  <a href="https://github.com/Dawn-Studio/invoicing/stargazers"><img src="https://img.shields.io/github/stars/Dawn-Studio/invoicing?style=flat&color=6e56cf" alt="GitHub stars"></a>
 </p>
 
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/editor-dark.png">
-  <img src="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/editor-light.png" alt="The invoice editor: the form on the left, the printed page on the right, updating as you type.">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/dashboard-dark.webp">
+  <img src=".github/assets/dashboard-light.webp" alt="Dashboard: what's owed, what's late and what came in, per currency.">
 </picture>
 
 ## Why Invoicing
@@ -105,28 +105,28 @@ payments and deleting stay in the app.
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/dashboard-dark.png">
-        <img src="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/dashboard-light.png" alt="Dashboard: what's owed, what's late and what came in, per currency.">
+        <source media="(prefers-color-scheme: dark)" srcset=".github/assets/editor-dark.webp">
+        <img src=".github/assets/editor-light.webp" alt="The invoice editor: the form on the left, the printed page on the right, updating as you type.">
       </picture>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/invoices-dark.png">
-        <img src="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/invoices-light.png" alt="Invoice list: every invoice and where it stands.">
+        <source media="(prefers-color-scheme: dark)" srcset=".github/assets/invoices-dark.webp">
+        <img src=".github/assets/invoices-light.webp" alt="Invoice list: every invoice and where it stands.">
       </picture>
     </td>
   </tr>
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/reports-dark.png">
-        <img src="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/reports-light.png" alt="Reports: revenue by client, a tax summary, and exports for your accountant.">
+        <source media="(prefers-color-scheme: dark)" srcset=".github/assets/reports-dark.webp">
+        <img src=".github/assets/reports-light.webp" alt="Reports: revenue by client, a tax summary, and exports for your accountant.">
       </picture>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/palette-dark.png">
-        <img src="https://github.com/Dawn-Studio/invoicing/raw/main/apps/web/src/assets/screenshots/palette-light.png" alt="Command palette: jump to any client or invoice, or run any command.">
+        <source media="(prefers-color-scheme: dark)" srcset=".github/assets/palette-dark.webp">
+        <img src=".github/assets/palette-light.webp" alt="Command palette: jump to any client or invoice, or run any command.">
       </picture>
     </td>
   </tr>
