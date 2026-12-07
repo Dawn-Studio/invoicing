@@ -1,56 +1,85 @@
 name: Release
 
-# Pushing a tag like v0.2.0 builds the app for macOS (Apple silicon + Intel), Windows and
-# Linux and uploads everything to a draft GitHub Release. Publishing the draft is what makes
-# installed apps see the update. See docs/releasing.md.
+# Every push to main checks the version in apps/desktop/package.json. If there's no published
+# GitHub Release for it yet, this builds the app for macOS (Apple silicon + Intel), Windows and
+# Linux, uploads everything to a release tagged v<version> and publishes it, which is what makes
+# installed apps see the update. Pushes that don't bump the version stop after the first step.
+# See docs/releasing.md.
 
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
+  # Retry by hand, e.g. after a failed build (same rules: skips if the version is published).
+  workflow_dispatch:
 
-# Only the release jobs write (to create the draft and upload builds).
+# Only the release jobs write (to create the release and upload builds).
 permissions:
   contents: write
 
+# Queue releases one after another, so a second push waits and then sees the first one's
+# release instead of racing it.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      tag: ${{ steps.version.outputs.tag }}
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Is this version new?
+        id: version
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # A draft left behind by a failed run is reused; only a published release counts.
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$draft" = "false" ]; then
+            echo "$tag is already released; bump apps/desktop/package.json to release again."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing $tag"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.version.outputs.release == 'true'
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: steps.version.outputs.release == 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - name: Tag matches the app version
-        run: |
-          version=$(node -p "require('./apps/desktop/package.json').version")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME doesn't match apps/desktop/package.json version $version"
-            exit 1
-          fi
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
+      - if: steps.version.outputs.release == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.version.outputs.release == 'true'
+        run: pnpm lint
+      - if: steps.version.outputs.release == 'true'
+        run: pnpm typecheck
+      - if: steps.version.outputs.release == 'true'
+        run: pnpm test
       # One draft for all three platforms; creating it here avoids the jobs below racing to
-      # create one each.
+      # create one each. The tag itself is created on this commit when the draft is published.
       - name: Create draft release
+        if: steps.version.outputs.release == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --draft --title "Invoicing ${GITHUB_REF_NAME#v}" --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --target "$GITHUB_SHA"
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+              --title "Invoicing ${TAG#v}" --generate-notes
           fi
 
   package:
     needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -111,3 +140,15 @@ jobs:
           -c.publish.releaseType=draft
           -c.extraMetadata.homepage=https://github.com/${{ github.repository }}
           ${MAC_SIGN_ARGS:-}
+
+  # Only once every platform has uploaded: a half-filled release would point installed apps
+  # at files that aren't there.
+  publish:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
