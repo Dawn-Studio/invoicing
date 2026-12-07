@@ -1,5 +1,13 @@
+import { INVOICE_LOCALE_NAMES, INVOICE_LOCALES } from "@dawnstudio/core";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@dawnstudio/ui/components/field";
 import { Input } from "@dawnstudio/ui/components/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@dawnstudio/ui/components/select";
 import { Switch } from "@dawnstudio/ui/components/switch";
 import { Textarea } from "@dawnstudio/ui/components/textarea";
 import { cn } from "@dawnstudio/ui/lib/utils";
@@ -132,6 +140,49 @@ export function CurrencyField<T extends FieldValues>({
 		/>
 	);
 }
+
+/** The language invoices print in. With `emptyLabel`, "none" (inherit the default) is `null`. */
+export function InvoiceLocaleField<T extends FieldValues>({
+	name,
+	label,
+	description,
+	className,
+	emptyLabel,
+}: BaseProps<T> & { emptyLabel?: string }) {
+	const id = useId();
+	const { control } = useFormContext<T>();
+	return (
+		<Controller
+			control={control}
+			name={name}
+			render={({ field, fieldState }) => (
+				<Field data-invalid={fieldState.invalid} className={className}>
+					<FieldLabel htmlFor={id}>{label}</FieldLabel>
+					<Select
+						value={field.value ?? INHERIT}
+						onValueChange={(value) => field.onChange(value === INHERIT ? null : value)}
+					>
+						<SelectTrigger id={id} className="w-full" aria-invalid={fieldState.invalid}>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{emptyLabel ? <SelectItem value={INHERIT}>{emptyLabel}</SelectItem> : null}
+							{INVOICE_LOCALES.map((locale) => (
+								<SelectItem key={locale} value={locale}>
+									{INVOICE_LOCALE_NAMES[locale]}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					{description ? <FieldDescription>{description}</FieldDescription> : null}
+					<FieldError errors={[fieldState.error]} />
+				</Field>
+			)}
+		/>
+	);
+}
+
+const INHERIT = "inherit";
 
 export function SwitchField<T extends FieldValues>({
 	name,

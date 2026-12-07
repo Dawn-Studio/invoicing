@@ -1,0 +1,41 @@
+---
+import { ArrowUpRight } from "lucide-react";
+import { categoryOf, type Integration } from "../integrations";
+import { IntegrationMark } from "./integration-mark";
+
+/** One integration as a soft card: its mark, name, category and one line. Same look as /integrations. */
+interface Props {
+	integration: Integration;
+	/** Show the category under the name. */
+	showCategory?: boolean;
+}
+const { integration, showCategory = false } = Astro.props;
+---
+
+<a
+	href={`/integrations/${integration.slug}`}
+	class="group flex h-full flex-col gap-5 rounded-2xl bg-muted/45 p-6 transition-colors hover:bg-muted dark:bg-card dark:hover:bg-muted"
+>
+	<div class="flex items-start gap-3.5">
+		<span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-background">
+			<IntegrationMark mark={integration.mark} />
+		</span>
+		<div class="flex min-w-0 flex-1 flex-col">
+			<span class="font-medium">{integration.name}</span>
+			{
+				showCategory ? (
+					<span class="text-sm text-muted-foreground">{categoryOf(integration.category)?.label}</span>
+				) : null
+			}
+		</div>
+		<span
+			aria-hidden="true"
+			class="text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 [&_svg]:size-4"
+		>
+			<ArrowUpRight />
+		</span>
+	</div>
+	<p class="text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground">
+		{integration.summary}
+	</p>
+</a>

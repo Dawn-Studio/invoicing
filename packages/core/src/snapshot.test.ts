@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { BusinessProfile, Client } from "./entities";
 import { addressSchema, brandingSchema } from "./schemas";
-import { buildSnapshot, issueProblems, previewSnapshot, type SnapshotInput } from "./snapshot";
+import {
+	buildSnapshot,
+	issueProblems,
+	previewSnapshot,
+	type SnapshotInput,
+	snapshotLocale,
+} from "./snapshot";
 
 const profile: BusinessProfile = {
 	id: "p",
@@ -13,6 +19,7 @@ const profile: BusinessProfile = {
 	address: addressSchema.parse({ city: "Lisbon" }),
 	taxId: "",
 	defaultCurrency: "EUR",
+	invoiceLocale: "en-GB",
 	paymentTermsDays: 14,
 	numberPattern: "INV-{SEQ:4}",
 	nextSequence: 1,
@@ -32,6 +39,7 @@ const client: Client = {
 	taxId: "",
 	currency: null,
 	paymentTermsDays: null,
+	invoiceLocale: null,
 	notes: "",
 	contacts: [],
 	archivedAt: null,
@@ -67,6 +75,19 @@ describe("buildSnapshot", () => {
 			totals: { subtotal: 80000, total: 80000 },
 			taxNotes: ["VAT reverse charge"],
 		});
+	});
+
+	it("freezes the invoice language: the client's, else the business's", () => {
+		expect(buildSnapshot(input()).locale).toBe("en-GB");
+		const german = { ...client, invoiceLocale: "de-DE" as const };
+		expect(buildSnapshot(input({ client: german })).locale).toBe("de-DE");
+	});
+
+	it("reads snapshots issued before invoices had a language as English", () => {
+		const { locale: _, ...legacy } = buildSnapshot(input());
+		expect(snapshotLocale(legacy)).toBe("en-GB");
+		const unknown = { ...buildSnapshot(input()), locale: "xx-XX" as never };
+		expect(snapshotLocale(unknown)).toBe("en-GB");
 	});
 
 	it("copies nested objects instead of sharing them", () => {

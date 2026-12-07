@@ -13,19 +13,7 @@ import {
 } from "@dawnstudio/ui/components/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@dawnstudio/ui/components/tooltip";
 import { useAppHotkeys, useHotkey } from "@tanstack/react-hotkeys";
-import {
-	ChartColumn,
-	ChevronLeft,
-	FileText,
-	House,
-	LayoutDashboard,
-	type LucideIcon,
-	Package,
-	Settings,
-	Sparkles,
-	SquarePen,
-	Users,
-} from "lucide-react";
+import { ChevronLeft, Sparkles, SquarePen } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type * as React from "react";
 import { useEffect } from "react";
@@ -36,25 +24,9 @@ import { SidebarUpdateNotice } from "../features/updates/update-notice";
 import { WorkspaceAvatar } from "../features/workspaces/workspace-avatar";
 import { WorkspaceSwitcher } from "../features/workspaces/workspace-switcher";
 import { assistantPanel } from "../lib/assistant";
+import { BILLING_NAV, type NavEntry, OVERVIEW_NAV, SETTINGS_NAV } from "../lib/nav";
 import { useWorkspaces } from "../lib/queries";
 import { Shortcut } from "./shortcut";
-
-interface NavEntry {
-	to: string;
-	label: string;
-	icon: LucideIcon;
-}
-
-const overview: NavEntry[] = [
-	{ to: "/home", label: "Home", icon: House },
-	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-	{ to: "/reports", label: "Reports", icon: ChartColumn },
-];
-const billing: NavEntry[] = [
-	{ to: "/invoices", label: "Invoices", icon: FileText },
-	{ to: "/clients", label: "Clients", icon: Users },
-	{ to: "/items", label: "Items", icon: Package },
-];
 
 function NavItem({ to, label, icon: Icon }: NavEntry) {
 	const { pathname } = useLocation();
@@ -64,7 +36,7 @@ function NavItem({ to, label, icon: Icon }: NavEntry) {
 			<SidebarMenuButton
 				asChild
 				isActive={active}
-				className="relative h-9 gap-2.5 px-2.5 text-[0.9375rem] text-sidebar-foreground/85 data-[active=true]:bg-primary/15 data-[active=true]:font-medium dark:data-[active=true]:bg-primary/10 [&>svg]:text-muted-foreground data-[active=true]:[&>svg]:text-brand-ink"
+				className="relative h-8 gap-2.5 px-2 text-sm text-sidebar-foreground [&>svg]:text-muted-foreground [&>svg]:transition-colors hover:[&>svg]:text-sidebar-foreground data-[active=true]:[&>svg]:text-brand-ink"
 			>
 				<NavLink to={to}>
 					<Icon />
@@ -156,19 +128,19 @@ function MainNav() {
 				<SidebarGroup className="py-1">
 					<SidebarGroupContent>
 						<SidebarMenu className="gap-0.5">
-							{overview.map((item) => (
+							{OVERVIEW_NAV.map((item) => (
 								<NavItem key={item.to} {...item} />
 							))}
 						</SidebarMenu>
 					</SidebarGroupContent>
 				</SidebarGroup>
 				<SidebarGroup className="py-1">
-					<SidebarGroupLabel className="h-7 px-2 text-xs font-medium text-muted-foreground">
+					<SidebarGroupLabel className="h-7 px-2 text-xs font-medium text-muted-foreground/80">
 						Billing
 					</SidebarGroupLabel>
 					<SidebarGroupContent>
 						<SidebarMenu className="gap-0.5">
-							{billing.map((item) => (
+							{BILLING_NAV.map((item) => (
 								<NavItem key={item.to} {...item} />
 							))}
 						</SidebarMenu>
@@ -178,7 +150,7 @@ function MainNav() {
 			<SidebarFooter className="gap-0 px-2 pb-2">
 				<SidebarUpdateNotice />
 				<SidebarMenu>
-					<NavItem to="/settings" label="Settings" icon={Settings} />
+					<NavItem {...SETTINGS_NAV} />
 				</SidebarMenu>
 			</SidebarFooter>
 		</>

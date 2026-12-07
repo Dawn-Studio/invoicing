@@ -56,15 +56,13 @@ invoicing/
 6. **Sync-ready IDs.** UUIDv7 primary keys, `createdAt`/`updatedAt` on every row, soft-delete (`archivedAt`) for clients.
 7. **Append-only activity log.** Every meaningful action (created, issued, PDF exported, sent via Slack, payment link created, paid, voided) is an `invoice_events` row. This becomes the invoice timeline in the UI and the hook point for integrations.
 
-## Integrations (future — not in current scope)
+## Integrations
 
-Integrations are **not being built now**. The architecture must leave room for them so they can be added later without reworking invoices. Today that only means: the `invoice_events` log exists (it also powers the invoice timeline), all side effects go through main, and issued invoices are rendered from their snapshot. Everything below is the target design for when the time comes.
-
-Future integrations (Slack, email, Stripe payment links, more later) plug into one framework so adding a new one does not touch the invoice code.
+Built in E13 (email over SMTP and Resend, Stripe payment links with status sync, Slack). They plug into one framework so adding a new one does not touch the invoice code. The runtime is `apps/desktop/src/main/integrations.ts`; the providers are in `packages/integrations`.
 
 ### Provider model
 
-Each provider lives in `packages/integrations/<provider>` and implements:
+Each provider is a module in `packages/integrations/src` (`smtp`, `resend`, `stripe`, `slack`) and implements (see `types.ts` for the exact shape):
 
 ```ts
 interface IntegrationProvider<Config, Secrets> {
@@ -99,6 +97,18 @@ interface IntegrationProvider<Config, Secrets> {
 2. Stripe payment links (+ status sync; marks invoice paid automatically)
 3. Slack (channel or DM, PDF upload + message)
 
+## Claude & MCP (2026-12-04)
+
+The running app exposes the in-app assistant's tools (`apps/desktop/src/main/assistant/tools.ts`) as an MCP server, so Claude Code, Claude Desktop or any MCP client can look things up and create clients, drafts and saved items without using the UI. Runtime: `apps/desktop/src/main/mcp`.
+
+- **Off by default.** Settings → Claude & MCP turns it on and copies a ready-to-paste setup (Claude Code command, Claude Desktop config via `mcp-remote`, or the bare token).
+- **Streamable HTTP on `127.0.0.1`**, port 47823 (47824 in development, so both can run), changeable in settings. Served with `createMcpHandler` from `@modelcontextprotocol/server` v2: 2026-07-28 clients and 2025-era ones (stateless) both work.
+- **Bearer token** (random, in the keychain via `secureStore`, never sent to the renderer: copy buttons write the clipboard from main). Host and Origin are checked against localhost to block DNS rebinding. "Reset token" invalidates existing setups.
+- **Same tools as the assistant** (`createTools`), on the repositories of the workspace open in the app: lookups, clients, drafts, saved items, `issueInvoice` and `saveInvoicePdf` (to the export folder, no dialog). Sending, payments, voiding and deleting are not tools. Tools carry `readOnlyHint`, so MCP clients ask before writes; in the app, writes (issuing included) wait for approval unless auto-approve is on.
+- **Live UI:** every write tool reports a `ToolChange`; main sends `data.changed` to the window, which refetches everything and bumps the invoice's revision so an open draft editor remounts with the new data (`lib/external-changes.ts`). Changes from Claude also get a toast with "Open".
+- **Invoice card (MCP Apps, `@modelcontextprotocol/ext-apps`):** `ui://invoicing/invoice-card.html`, built from `src/mcp-app` into one inline HTML string by the `mcp-apps.ts` Vite plugin (`virtual:mcp-apps`). Draft, issue, PDF and `showInvoice` results carry `structuredContent.invoice` (`shared/invoice-card.ts`). Buttons: Issue (drafts), Download PDF (saves + reveals in Finder), Send (opens the app's send dialog via `?action=send`), Show in Invoicing. `openInvoiceInApp` and `downloadInvoicePdf` are app-only tools (`visibility: ["app"]`).
+- Works only while the app runs (on macOS it keeps running with the window closed). A stdio mode that runs without the app would need its own Electron launch, since the `runAsNode` fuse is off.
+
 ## Data model (initial)
 
 Each **workspace** (a separate business: its own issuer details, clients, invoices and numbering) is its own SQLite file with the tables below. `userData/workspaces.json` lists the workspaces and the open one; the main process swaps the open database when the user switches. The first workspace adopted the original `invoicing.db` in place; new ones live in `userData/workspaces/<id>.db`. Logos are shared (content-addressed) across workspaces.
@@ -112,7 +122,8 @@ Each **workspace** (a separate business: its own issuer details, clients, invoic
 | `invoices`                | number (null until issued), status, clientId, paymentAccountId, currency, issueDate, dueDate, notes, terms, subtotal/tax/total (minor units), snapshot (JSON, null for drafts), issuedAt, paidAt, voidedAt |
 | `invoice_items`           | invoiceId, position, description, quantity (thousandths), unitPrice (minor), taxRateId / rate                                                                                                              |
 | `invoice_events`          | invoiceId, type, payload (JSON), createdAt — append-only                                                                                                                                                   |
-| `integration_connections` | _(future)_ provider, label, config (JSON, non-secret), secretRef, status, lastCheckedAt                                                                                                                    |
+| `integration_connections` | provider, label, config (JSON, non-secret), secretRef, status, statusMessage, lastCheckedAt                                                                                                                |
+| `payment_links`           | invoiceId, connectionId, provider, externalId, url, amount, currency, status (active/paid/inactive), lastCheckedAt; `payments.reference` records each provider payment once                                |
 | `settings`                | key / value                                                                                                                                                                                                |
 
 Invoice statuses: `draft → issued → paid`, plus `void`; `overdue` is derived from `dueDate`, not stored.

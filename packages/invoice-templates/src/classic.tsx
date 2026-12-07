@@ -1,3 +1,4 @@
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -24,6 +25,7 @@ export function ClassicTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="px-14 py-14">
 			<header
@@ -37,7 +39,7 @@ export function ClassicTemplate({
 						className="text-[28px] leading-none font-semibold tracking-tight"
 						style={{ color: accentInk(accent) }}
 					>
-						Invoice
+						{t.invoice}
 					</div>
 					<div className="mt-2 font-mono text-[12px] text-neutral-500">
 						{invoice.number || placeholder("Number assigned on issue")}
@@ -47,8 +49,8 @@ export function ClassicTemplate({
 			</header>
 
 			<section className="mt-12 grid grid-cols-[1fr_1fr_auto] gap-10">
-				<Party label="From" party={invoice.issuer} />
-				<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
+				<Party label={t.from} party={invoice.issuer} />
+				<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
 				<Dates invoice={invoice} />
 			</section>
 

@@ -1,4 +1,6 @@
-import { formatMoney } from "@dawnstudio/core";
+import { join } from "node:path";
+import { createConverter, formatMoney, latestRateDay, todayIso } from "@dawnstudio/core";
+import type { ReportConversion } from "@dawnstudio/db";
 import { app, shell } from "electron";
 import type { Mention } from "../shared/contract";
 import type { Assistant } from "./assistant";
@@ -14,8 +16,17 @@ import {
 	listBackups,
 	stageBackup,
 } from "./backups";
-import { getEmailTemplates, prepareEmail, saveEmailTemplates } from "./email";
+import {
+	getChatTemplates,
+	getEmailTemplates,
+	prepareEmail,
+	saveChatTemplates,
+	saveEmailTemplates,
+} from "./email";
+import { createExchangeRates, RATES_SOURCE } from "./exchange-rates";
 import { chooseCsvFile, chooseLogo, logoDataUrl } from "./files";
+import type { Integrations } from "./integrations";
+import type { McpConnector } from "./mcp";
 import {
 	chooseExportFolder,
 	exportPdf,
@@ -45,18 +56,60 @@ export function createHandlers(
 		onThemeChanged,
 		updates,
 		assistant,
-	}: { onThemeChanged: () => void; updates: Updates; assistant: Assistant },
+		integrations,
+		mcp,
+	}: {
+		onThemeChanged: () => void;
+		updates: Updates;
+		assistant: Assistant;
+		integrations: Integrations;
+		mcp: McpConnector;
+	},
 ): Handlers {
 	// Always the open workspace's repositories; switching workspaces replaces them.
 	const repos = () => workspaces.repos;
 	/** Reports open in the profile's currency until there are invoices to pick from. */
 	const fallbackCurrency = () => repos().profile.get()?.defaultCurrency ?? "USD";
+	const exchangeRates = createExchangeRates({
+		file: join(app.getPath("userData"), "exchange-rates.json"),
+	});
+	/**
+	 * Summaries in the workspace's currency, converting the others at ECB rates from `from` on.
+	 * None needed (or possible, offline on first use) when every invoice is in that currency.
+	 */
+	const conversion = async (from: string): Promise<ReportConversion | null> => {
+		const target = fallbackCurrency();
+		if (
+			repos()
+				.reports.currencies()
+				.every((currency) => currency === target)
+		)
+			return null;
+		const table = await exchangeRates.ratesFrom(from);
+		const asOf = table && latestRateDay(table);
+		if (!table || !asOf) return null;
+		return {
+			converter: createConverter(table, target),
+			info: { currency: target, source: RATES_SOURCE, asOf },
+		};
+	};
+	/** Payments and voids can leave a payment link that should be switched off. */
+	const settlingLinks = <T>(ids: string[], result: T): T => {
+		integrations.afterInvoiceChange(ids);
+		return result;
+	};
 	return {
 		"app.info": () => ({
 			name: app.getName(),
 			version: app.getVersion(),
 			dataPath: workspaces.databasePath,
 		}),
+
+		"mcp.status": () => mcp.status(),
+		"mcp.setEnabled": ({ enabled }) => mcp.setEnabled(enabled),
+		"mcp.setPort": ({ port }) => mcp.setPort(port),
+		"mcp.copySetup": ({ target }) => mcp.copySetup(target),
+		"mcp.resetToken": () => mcp.resetToken(),
 
 		"preferences.theme": () => getTheme(),
 		"preferences.setTheme": ({ theme }) => {
@@ -80,7 +133,7 @@ export function createHandlers(
 		},
 
 		"workspaces.list": () => workspaces.list(),
-		"workspaces.create": ({ name }) => workspaces.create(name),
+		"workspaces.create": ({ name, id }) => workspaces.create(name, id),
 		"workspaces.switch": ({ id }) => workspaces.switchTo(id),
 		"workspaces.rename": ({ id, name }) => workspaces.rename(id, name),
 		"workspaces.chooseAvatar": async ({ id }) => {
@@ -88,7 +141,11 @@ export function createHandlers(
 			return fileName ? workspaces.setAvatar(id, fileName) : null;
 		},
 		"workspaces.removeAvatar": ({ id }) => workspaces.setAvatar(id, null),
-		"workspaces.delete": ({ id }) => workspaces.remove(id),
+		"workspaces.delete": async ({ id }) => {
+			// Connections keep their keys and sign-ins outside the workspace file; end those too.
+			if (workspaces.isOpen && workspaces.active.id === id) await integrations.disconnectAll();
+			return workspaces.remove(id);
+		},
 
 		"profile.get": () => repos().profile.get(),
 		"profile.save": (input) => repos().profile.save(input),
@@ -140,27 +197,68 @@ export function createHandlers(
 		"invoices.duplicate": ({ id }) => repos().invoices.duplicate(id),
 		"invoices.issue": ({ id }) => repos().invoices.issue(id),
 		"invoices.payments": ({ id }) => repos().invoices.payments(id),
-		"invoices.recordPayment": ({ id, data }) => repos().invoices.recordPayment(id, data),
-		"invoices.removePayment": ({ id }) => repos().invoices.removePayment(id),
-		"invoices.markPaid": ({ id }) => repos().invoices.markPaid(id),
+		"invoices.recordPayment": ({ id, data }) =>
+			settlingLinks([id], repos().invoices.recordPayment(id, data)),
+		"invoices.removePayment": ({ id }) => {
+			const invoice = repos().invoices.removePayment(id);
+			return settlingLinks([invoice.id], invoice);
+		},
+		"invoices.markPaid": ({ id }) => settlingLinks([id], repos().invoices.markPaid(id)),
 		"invoices.exportPdf": ({ id }) => exportPdf(repos(), id),
 		"invoices.exportPdfs": ({ ids }) => exportPdfs(repos(), ids),
-		"invoices.markPaidMany": ({ ids }) => repos().invoices.markPaidMany(ids),
+		"invoices.markPaidMany": ({ ids }) => settlingLinks(ids, repos().invoices.markPaidMany(ids)),
 		"invoices.print": ({ id }) => printInvoice(repos(), id),
 
-		"invoices.email": ({ id, ...request }) => prepareEmail(repos(), { id, ...request }),
+		"invoices.email": async ({ id, ...request }) => {
+			const result = await prepareEmail(repos(), { id, ...request });
+			integrations.rememberDelivery("app");
+			return result;
+		},
 		"invoices.markSent": ({ id, to, reminder }) =>
 			repos().invoices.recordSent(id, { to, reminder }),
 		"emailTemplates.get": () => getEmailTemplates(repos()),
 		"emailTemplates.save": (templates) => saveEmailTemplates(repos(), templates),
+		"chatTemplates.get": () => getChatTemplates(repos()),
+		"chatTemplates.save": (templates) => saveChatTemplates(repos(), templates),
+
+		"integrations.providers": () => integrations.providers(),
+		"integrations.list": () => integrations.list(),
+		"integrations.connect": (input) => integrations.connect(input),
+		"integrations.update": (input) => integrations.update(input),
+		"integrations.signIn": (input) => integrations.signIn(input),
+		"integrations.cancelSignIn": () => cancelSignIn(),
+		"integrations.check": ({ id }) => integrations.check(id),
+		"integrations.disconnect": ({ id }) => integrations.disconnect(id),
+		"integrations.destinations": ({ id }) => integrations.destinations(id),
+		"integrations.deliveryDefaults": () => integrations.deliveryDefaults(),
+		"integrations.deliver": (input) => integrations.deliver(input),
+		"paymentLinks.get": ({ invoiceId }) => integrations.paymentLink(invoiceId),
+		"paymentLinks.create": ({ invoiceId }) => integrations.createPaymentLink(invoiceId),
+		"paymentLinks.deactivate": ({ id }) => integrations.deactivatePaymentLink(id),
+		"paymentLinks.sync": async ({ invoiceId }) => ({
+			recorded: await integrations.syncInvoice(invoiceId),
+		}),
 
 		"exportSettings.get": () => getExportSettings(repos()),
 		"exportSettings.save": ({ pattern }) => saveExportSettings(repos(), { pattern }),
 		"exportSettings.chooseFolder": () => chooseExportFolder(repos()),
 		"files.reveal": ({ path }) => revealExported(path),
-		"reports.dashboard": (input) =>
-			repos().reports.dashboard({ currency: input?.currency, fallback: fallbackCurrency() }),
-		"reports.period": (input) => repos().reports.period({ ...input, fallback: fallbackCurrency() }),
+		"reports.dashboard": async () => {
+			// The chart's first month; every other figure is newer.
+			const today = todayIso();
+			const start = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+			start.setUTCMonth(start.getUTCMonth() - 11);
+			return repos().reports.dashboard({
+				fallback: fallbackCurrency(),
+				conversion: await conversion(start.toISOString().slice(0, 10)),
+			});
+		},
+		"reports.period": async (input) =>
+			repos().reports.period({
+				...input,
+				fallback: fallbackCurrency(),
+				conversion: input.currency ? null : await conversion(input.from),
+			}),
 		"reports.export": (input) => exportReport(repos(), input),
 		"backups.list": () => listBackups(workspaces.active.id),
 		"backups.create": () => {
@@ -184,7 +282,7 @@ export function createHandlers(
 			const error = await shell.openPath(app.getPath("userData"));
 			if (error) throw new Error(error);
 		},
-		"invoices.void": ({ id, reason }) => repos().invoices.void(id, reason),
+		"invoices.void": ({ id, reason }) => settlingLinks([id], repos().invoices.void(id, reason)),
 
 		"assistant.status": () => assistant.status(),
 		"assistant.connectOpenRouter": () => assistant.connect("openrouter"),

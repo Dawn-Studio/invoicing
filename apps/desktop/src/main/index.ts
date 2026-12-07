@@ -14,7 +14,10 @@ import { type AppCommand, COMMAND_CHANNEL, PALETTE_CHANNEL } from "../shared/api
 import { Assistant } from "./assistant";
 import { discardAllStaged } from "./backups";
 import { createHandlers } from "./handlers";
+import { Integrations } from "./integrations";
+import { McpConnector } from "./mcp";
 import { installMenu } from "./menu";
+import { savePdf } from "./pdf";
 import { getPalette, getTheme, getWindowBounds, saveWindowBounds, setTheme } from "./preferences";
 import { registerRpc } from "./rpc";
 import { Updates } from "./updates";
@@ -26,7 +29,7 @@ const isMac = process.platform === "darwin";
 if (!app.isPackaged) app.setPath("userData", join(app.getPath("appData"), "Invoicing (Dev)"));
 
 // Matches --background in packages/ui theme.css, so the window never flashes white in dark mode.
-const backgroundColor = () => (nativeTheme.shouldUseDarkColors ? "#0e100c" : "#ffffff");
+const backgroundColor = () => (nativeTheme.shouldUseDarkColors ? "#131416" : "#ffffff");
 
 /**
  * Translucent "glass" window: macOS vibrancy, or acrylic on Windows 11 (build 22621+, the
@@ -80,7 +83,8 @@ function trackBounds(window: BrowserWindow) {
 	});
 }
 
-function createWindow() {
+/** `path` opens the app at that screen, e.g. "/invoices/…" (it's a hash router). */
+function createWindow(path?: string) {
 	const bounds = restoredBounds();
 	const window = new BrowserWindow({
 		width: bounds?.width ?? 1280,
@@ -125,10 +129,27 @@ function createWindow() {
 
 	const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 	if (!app.isPackaged && devServerUrl) {
-		void window.loadURL(devServerUrl);
+		void window.loadURL(path ? `${devServerUrl}#${path}` : devServerUrl);
 	} else {
-		void window.loadFile(join(__dirname, "../renderer/index.html"));
+		void window.loadFile(join(__dirname, "../renderer/index.html"), path ? { hash: path } : {});
 	}
+}
+
+/**
+ * Brings the app to the front at a screen, for "Open in Invoicing" in Claude. Opens a window
+ * if there's none (macOS keeps running without one).
+ */
+function openInApp(path: string) {
+	const window = mainWindow;
+	if (!window || window.isDestroyed()) {
+		createWindow(path);
+	} else {
+		if (window.isMinimized()) window.restore();
+		window.webContents.send(COMMAND_CHANNEL, { type: "open", to: path } satisfies AppCommand);
+		window.show();
+		window.focus();
+	}
+	if (isMac) app.focus({ steal: true });
 }
 
 app.whenReady().then(() => {
@@ -157,6 +178,7 @@ app.whenReady().then(() => {
 	}
 	app.on("will-quit", () => {
 		discardAllStaged();
+		void mcp.stop();
 		workspaces.close();
 	});
 
@@ -164,14 +186,29 @@ app.whenReady().then(() => {
 	const updates = new Updates(() => notify({ type: "update.status" }));
 	const refreshMenu = installMenu({
 		window: () => mainWindow,
-		openWindow: createWindow,
+		openWindow: () => createWindow(),
 		checkForUpdates: () => void updates.check(),
 	});
-	const assistant = new Assistant(workspaces);
+	const assistant = new Assistant(workspaces, {
+		savePdf,
+		onChange: (change) => notify({ type: "data.changed", source: "assistant", ...change }),
+	});
 	assistant.register();
-	registerRpc(createHandlers(workspaces, { onThemeChanged: refreshMenu, updates, assistant }));
+	const integrations = new Integrations(workspaces, notify);
+	const mcp = new McpConnector(workspaces, notify, { savePdf, openInApp });
+	registerRpc(
+		createHandlers(workspaces, {
+			onThemeChanged: refreshMenu,
+			updates,
+			assistant,
+			integrations,
+			mcp,
+		}),
+	);
 	createWindow();
 	updates.start();
+	integrations.start();
+	void mcp.start();
 
 	// Opaque windows paint their own background; keep it in step with the theme.
 	nativeTheme.on("updated", () => {

@@ -1,6 +1,7 @@
 import type { InvoiceSnapshot } from "@dawnstudio/core";
 import type { CSSProperties, ReactNode } from "react";
-import { addressLines, date, figure, money, percent, quantity } from "./format";
+import { addressLines } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import { FONT_STACKS, PAGE_SIZES, type TemplateProps } from "./types";
 
 /**
@@ -21,8 +22,11 @@ export function Sheet({
 	children: ReactNode;
 }) {
 	const size = PAGE_SIZES[branding.paperSize];
+	// `lang` gets uppercase and hyphenation right for the invoice's language.
+	const { locale } = useInvoiceLocale();
 	return (
 		<article
+			lang={locale}
 			className={`invoice-sheet relative flex flex-col bg-white text-[13px] leading-[1.5] text-neutral-900 antialiased select-text ${className}`}
 			style={{
 				width: size.width,
@@ -125,6 +129,7 @@ export function Party({
 	party: PartyDetails;
 	empty?: ReactNode;
 }) {
+	const { t } = useInvoiceLocale();
 	return (
 		<div className="min-w-0">
 			<Heading>{label}</Heading>
@@ -138,7 +143,7 @@ export function Party({
 					{party.email ? <span className="text-neutral-500">{party.email}</span> : null}
 					{party.taxId ? (
 						<span className="text-neutral-500">
-							Tax ID <span className="font-mono text-[12px]">{party.taxId}</span>
+							{t.taxId} <span className="font-mono text-[12px]">{party.taxId}</span>
 						</span>
 					) : null}
 				</div>
@@ -169,6 +174,7 @@ export function ItemsTable({
 	stripeColor?: string;
 }) {
 	const { currency } = invoice;
+	const { t, figure, percent, quantity } = useInvoiceLocale();
 	const showTax = invoice.items.some((item) => item.taxRate > 0);
 	const showUnits = invoice.items.some((item) => item.unit.trim() !== "");
 	const placeholder = placeholderFor(Boolean(draft));
@@ -185,14 +191,14 @@ export function ItemsTable({
 					className={`text-left text-[11px] tracking-wider text-neutral-500 uppercase ${headClassName}`}
 					style={headStyle}
 				>
-					<th className={`${head} ${first} font-medium`}>Description</th>
-					<th className={`${head} ${rest} text-right font-medium`}>Qty</th>
+					<th className={`${head} ${first} font-medium`}>{t.description}</th>
+					<th className={`${head} ${rest} text-right font-medium`}>{t.quantity}</th>
 					{showUnits ? (
-						<th className={`${head} ${grid ? "" : "pl-2"} text-left font-medium`}>Unit</th>
+						<th className={`${head} ${grid ? "" : "pl-2"} text-left font-medium`}>{t.unit}</th>
 					) : null}
-					<th className={`${head} ${rest} text-right font-medium`}>Rate</th>
-					{showTax ? <th className={`${head} ${rest} text-right font-medium`}>Tax</th> : null}
-					<th className={`${head} ${rest} text-right font-medium`}>Amount</th>
+					<th className={`${head} ${rest} text-right font-medium`}>{t.rate}</th>
+					{showTax ? <th className={`${head} ${rest} text-right font-medium`}>{t.tax}</th> : null}
+					<th className={`${head} ${rest} text-right font-medium`}>{t.amount}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -255,15 +261,16 @@ export function Totals({
 	filled?: boolean;
 }) {
 	const { totals, currency } = invoice;
+	const { t, money, percent } = useInvoiceLocale();
 	const fill = filled && accent ? { backgroundColor: accent, color: onAccent(accent) } : null;
 	return (
 		<dl className={`grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 tabular-nums ${className}`}>
-			<dt className="text-neutral-500">Subtotal</dt>
+			<dt className="text-neutral-500">{t.subtotal}</dt>
 			<dd className="text-right">{money(totals.subtotal, currency)}</dd>
 			{totals.discountTotal > 0 ? (
 				<>
 					<dt className="text-neutral-500">
-						Discount
+						{t.discount}
 						{invoice.discount?.type === "percent" ? ` (${percent(invoice.discount.value)})` : ""}
 					</dt>
 					<dd className="text-right">−{money(totals.discountTotal, currency)}</dd>
@@ -271,7 +278,9 @@ export function Totals({
 			) : null}
 			{totals.taxes.map((tax) => (
 				<div key={tax.rate} className="contents">
-					<dt className="text-neutral-500">Tax {percent(tax.rate)}</dt>
+					<dt className="text-neutral-500">
+						{t.tax} {percent(tax.rate)}
+					</dt>
 					<dd className="text-right">{money(tax.amount, currency)}</dd>
 				</div>
 			))}
@@ -280,7 +289,7 @@ export function Totals({
 				className={`col-span-2 mt-2 flex items-baseline justify-between gap-6 ${fill ? "rounded-md px-3 py-2.5" : "border-t border-neutral-300 pt-3"}`}
 				style={fill ?? undefined}
 			>
-				<dt className="font-semibold">Total due</dt>
+				<dt className="font-semibold">{t.totalDue}</dt>
 				<dd
 					className="text-right text-[15px] font-semibold"
 					style={fill || !accent ? undefined : { color: accentInk(accent) }}
@@ -298,11 +307,12 @@ export function Totals({
 }
 
 export function Dates({ invoice }: { invoice: InvoiceSnapshot }) {
+	const { t, date } = useInvoiceLocale();
 	return (
 		<dl className="grid grid-cols-[auto_auto] content-start gap-x-6 gap-y-1">
-			<dt className="text-neutral-500">Issued</dt>
+			<dt className="text-neutral-500">{t.issued}</dt>
 			<dd className="text-right">{date(invoice.issueDate)}</dd>
-			<dt className="text-neutral-500">Due</dt>
+			<dt className="text-neutral-500">{t.due}</dt>
 			<dd className="text-right">{date(invoice.dueDate)}</dd>
 		</dl>
 	);
@@ -345,6 +355,7 @@ export function Closing({
 	className?: string;
 }) {
 	const { issuer } = invoice;
+	const { t } = useInvoiceLocale();
 	const contact = [issuer.legalName || issuer.name, issuer.email, issuer.phone, issuer.website]
 		.filter((part) => part.trim() !== "")
 		.join("  ·  ");
@@ -364,13 +375,13 @@ export function Closing({
 			<section className="grid grid-cols-2 gap-10">
 				{payment ? (
 					<div>
-						<Heading>Payment details</Heading>
+						<Heading>{t.paymentDetails}</Heading>
 						<PaymentDetails invoice={invoice} draft={draft} />
 					</div>
 				) : null}
 				{invoice.terms.trim() ? (
 					<div>
-						<Heading>Terms</Heading>
+						<Heading>{t.terms}</Heading>
 						<p className="whitespace-pre-line text-neutral-600">{invoice.terms}</p>
 					</div>
 				) : null}

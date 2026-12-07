@@ -18,6 +18,7 @@ import {
 	Check,
 	CircleSlash,
 	CircleX,
+	FileDown,
 	FilePen,
 	FilePlus2,
 	FileText,
@@ -26,11 +27,16 @@ import {
 	PackagePlus,
 	Percent,
 	Search,
+	Stamp,
 	User,
 	UserPlus,
 } from "lucide-react";
 import { useNavigate } from "react-router";
-import { useClient } from "../../lib/queries";
+import { showSaveError } from "../../lib/forms";
+import { useClient, useInvoice } from "../../lib/queries";
+import { rpc } from "../../lib/rpc";
+
+const revealLabel = window.api.platform === "darwin" ? "Show in Finder" : "Show in folder";
 
 type Input = Record<string, unknown>;
 const str = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -96,6 +102,11 @@ const LOOKUPS: Record<
 		icon: ChartColumn,
 		title: (input) => `Ran a report for ${str(input.from) ?? "?"} – ${str(input.to) ?? "?"}`,
 	},
+	saveInvoicePdf: {
+		icon: FileDown,
+		title: () => "Saved the PDF",
+		detail: (output) => str((output as Input | null)?.fileName),
+	},
 };
 
 const CHANGES: Record<
@@ -129,6 +140,14 @@ const CHANGES: Record<
 		running: "Updating the draft",
 		done: () => "Updated the draft",
 		denied: "Left the draft as it was",
+	},
+	issueInvoice: {
+		icon: Stamp,
+		ask: "Issue this invoice? It gets its number and can't be edited afterwards.",
+		running: "Issuing the invoice",
+		done: (_input, output) =>
+			`Issued ${str(output.number) ?? "the invoice"}${str(output.client) ? ` to ${str(output.client)}` : ""}`,
+		denied: "Didn't issue the invoice",
 	},
 	addCatalogItem: {
 		icon: PackagePlus,
@@ -173,6 +192,9 @@ export function ToolPart({ part, onApproval }: Props) {
 							{detail ? <TraceDescription>{detail}</TraceDescription> : null}
 						</TraceLine>
 					</TraceCollapsibleTrigger>
+					{name === "saveInvoicePdf" && part.state === "output-available" ? (
+						<RevealFile output={part.output} />
+					) : null}
 					<TraceCollapsibleContent>
 						<Details
 							input={input}
@@ -305,6 +327,22 @@ function Details({ input, output, error }: { input: Input; output: unknown; erro
 	);
 }
 
+/** "Show in Finder" for a PDF the assistant saved. */
+function RevealFile({ output }: { output: unknown }) {
+	const path = str((output as Input | null)?.path);
+	if (!path) return null;
+	return (
+		<Button
+			size="xs"
+			variant="outline"
+			className="shrink-0"
+			onClick={() => void rpc("files.reveal", { path }).catch(showSaveError)}
+		>
+			{revealLabel}
+		</Button>
+	);
+}
+
 function OpenResult({ name, output }: { name: string; output: Input }) {
 	const navigate = useNavigate();
 	const to =
@@ -358,7 +396,25 @@ function ChangePreview({ name, input }: { name: string; input: Input }) {
 			</dl>
 		);
 	}
+	if (name === "issueInvoice") {
+		return <IssuePreview id={str(input.id)} />;
+	}
 	return <DraftPreview input={input} />;
+}
+
+/** The draft about to be issued, as it stands now. */
+function IssuePreview({ id }: { id: string | null }) {
+	const { data: invoice } = useInvoice(id ?? undefined);
+	const { data: client } = useClient(invoice?.clientId ?? undefined);
+	if (!invoice) return null;
+	return (
+		<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+			<Row label="Client" value={client?.name} />
+			<Row label="Total" value={formatMoney(invoice.total, invoice.currency, navigator.language)} />
+			<Row label="Lines" value={invoice.items.length} />
+			<Row label="Due" value={invoice.dueDate} />
+		</dl>
+	);
 }
 
 function DraftPreview({ input }: { input: Input }) {

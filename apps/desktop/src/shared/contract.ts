@@ -2,9 +2,11 @@ import {
 	type BusinessProfile,
 	brandingSchema,
 	type CatalogItem,
+	type ChatTemplates,
 	type Client,
 	type ClientImportResult,
 	type ClientStats,
+	type ConnectionStatus,
 	catalogItemInputSchema,
 	clientInputSchema,
 	type DashboardReport,
@@ -19,6 +21,7 @@ import {
 	isoDateSchema,
 	type Payment,
 	type PaymentAccount,
+	type PaymentLink,
 	type PeriodReport,
 	paymentAccountInputSchema,
 	paymentInputSchema,
@@ -26,6 +29,12 @@ import {
 	type TaxRate,
 	taxRateInputSchema,
 } from "@dawnstudio/core";
+import type {
+	Capability,
+	DeliveryKind,
+	Destination,
+	ProviderInfo,
+} from "@dawnstudio/integrations/types";
 import { z } from "zod";
 
 /**
@@ -39,6 +48,8 @@ const templateSchema = z.object({
 	body: z.string().max(10_000),
 });
 const emailTemplatesSchema = z.object({ invoice: templateSchema, reminder: templateSchema });
+const chatTemplateSchema = z.object({ body: z.string().trim().min(1, "Add a message").max(4000) });
+const chatTemplatesSchema = z.object({ invoice: chatTemplateSchema, reminder: chatTemplateSchema });
 
 /** Marks a procedure's return type; the value itself is never used at runtime. */
 const returns = <T>() => undefined as unknown as T;
@@ -84,7 +95,7 @@ export interface BackupPreview {
 /** "system" follows the OS appearance. */
 export type Theme = "system" | "light" | "dark";
 
-/** Accent colour palettes (packages/ui palettes.css); lime is the brand default. */
+/** Colour palettes (packages/ui palettes.css); violet is the default, mono is pure monochrome. */
 export const PALETTES = [
 	"lime",
 	"mint",
@@ -100,7 +111,7 @@ export const PALETTES = [
 export type Palette = (typeof PALETTES)[number];
 
 /** What opens when the app starts (and on "/"): the assistant home, or a screen. */
-export const START_SCREENS = ["home", "dashboard", "invoices", "clients", "reports"] as const;
+export const START_SCREENS = ["dashboard", "invoices", "clients", "reports"] as const;
 export type StartScreen = (typeof START_SCREENS)[number];
 
 /**
@@ -133,7 +144,8 @@ export interface Workspace {
 }
 
 export interface WorkspaceList {
-	activeId: string;
+	/** Null when there are no workspaces (a fresh install, or after deleting the last one). */
+	activeId: string | null;
 	workspaces: Workspace[];
 }
 
@@ -177,6 +189,28 @@ export interface AssistantStatus {
 		planUsage: boolean;
 		model: string | null;
 	};
+}
+
+/** What a "copy setup" button puts on the clipboard (with the token, which stays in main). */
+export const MCP_SETUP_TARGETS = ["claude-code", "claude-desktop", "token"] as const;
+export type McpSetupTarget = (typeof MCP_SETUP_TARGETS)[number];
+
+/** The local MCP endpoint that lets Claude and other MCP apps use Invoicing's tools. */
+export interface McpStatus {
+	/** The user turned it on. */
+	enabled: boolean;
+	/** Listening now. */
+	running: boolean;
+	/** Why it isn't listening although it's on (e.g. the port is taken). */
+	error: string | null;
+	port: number;
+	defaultPort: number;
+	/** e.g. http://127.0.0.1:47823/mcp */
+	url: string;
+	/** The name apps are set up with: "invoicing" ("invoicing-dev" in development). */
+	serverName: string;
+	/** The last authorised request since the app started. */
+	lastUsedAt: number | null;
 }
 
 /** The connected OpenRouter key's spend, in USD. */
@@ -223,7 +257,42 @@ const mentionSchema = z.object({
 	detail: z.string().max(300).optional(),
 });
 
+export type { Destination, ProviderInfo };
 export { mentionSchema };
+
+/** A connected integration as the renderer sees it: never its secrets. */
+export interface IntegrationConnectionView {
+	id: string;
+	provider: string;
+	providerName: string;
+	label: string;
+	/** Non-secret settings, to fill the edit form. */
+	config: Record<string, unknown>;
+	capabilities: Capability[];
+	deliveryKind: DeliveryKind | null;
+	status: ConnectionStatus;
+	/** The error when status is "error"; otherwise a note such as "Test mode". */
+	statusMessage: string;
+	lastCheckedAt: number | null;
+	/** Its keys aren't on this computer (restored from a backup, or the keychain changed). */
+	needsSecrets: boolean;
+	/** Made by signing in with the service, or with a pasted key. */
+	via: "signIn" | "key";
+}
+
+/** How the last invoice went out, so the send dialog starts there. */
+export interface DeliveryDefaults {
+	/** A connection id, or "app" for the user's own email app. */
+	method: string | null;
+	/** The last Slack channel or person per connection. */
+	destinations: Record<string, { id: string; label: string }>;
+}
+
+/** Connect-form values by field name; secret fields left empty keep the saved secret. */
+const connectionValuesSchema = z.record(
+	z.string().max(60),
+	z.union([z.string().max(2000), z.number()]),
+);
 
 export const contract = {
 	"app.info": { input: z.void(), output: returns<AppInfo>() },
@@ -248,9 +317,12 @@ export const contract = {
 	},
 
 	"workspaces.list": { input: z.void(), output: returns<WorkspaceList>() },
-	/** Creates an empty workspace and opens it. */
+	/**
+	 * Creates an empty workspace and opens it. The id may be chosen up front, so a preview
+	 * (its initials colour comes from the id) matches the workspace that gets created.
+	 */
 	"workspaces.create": {
-		input: z.object({ name: workspaceName }),
+		input: z.object({ name: workspaceName, id: idSchema.optional() }),
 		output: returns<Workspace>(),
 	},
 	"workspaces.switch": { input: byId, output: returns<WorkspaceList>() },
@@ -261,7 +333,10 @@ export const contract = {
 	/** Opens a file dialog; null when cancelled. */
 	"workspaces.chooseAvatar": { input: byId, output: returns<Workspace | null>() },
 	"workspaces.removeAvatar": { input: byId, output: returns<Workspace>() },
-	/** Moves the workspace's data file to the Trash. */
+	/**
+	 * Deletes a workspace completely: disconnects its integrations, and moves its data file and
+	 * backups to the Trash. Deleting the last one leaves no workspaces.
+	 */
 	"workspaces.delete": { input: byId, output: returns<WorkspaceList>() },
 
 	"profile.get": { input: z.void(), output: returns<BusinessProfile | null>() },
@@ -412,6 +487,79 @@ export const contract = {
 	},
 
 	"emailTemplates.get": { input: z.void(), output: returns<EmailTemplates>() },
+	"chatTemplates.get": { input: z.void(), output: returns<ChatTemplates>() },
+	"chatTemplates.save": { input: chatTemplatesSchema, output: returns<ChatTemplates>() },
+
+	"integrations.providers": { input: z.void(), output: returns<ProviderInfo[]>() },
+	"integrations.list": { input: z.void(), output: returns<IntegrationConnectionView[]>() },
+	/** Checks the settings with the provider, then saves them; nothing is saved if it fails. */
+	"integrations.connect": {
+		input: z.object({
+			provider: z.string().max(40),
+			label: z.string().trim().max(120).optional(),
+			values: connectionValuesSchema,
+		}),
+		output: returns<IntegrationConnectionView>(),
+	},
+	"integrations.update": {
+		input: byId.extend({
+			label: z.string().trim().max(120).optional(),
+			values: connectionValuesSchema,
+		}),
+		output: returns<IntegrationConnectionView>(),
+	},
+	/**
+	 * "Sign in with …" in the browser, then saves the connection. With `connectionId`, signs
+	 * that connection in again. `values` are the settings typed before signing in.
+	 */
+	"integrations.signIn": {
+		input: z.object({
+			provider: z.string().max(40),
+			connectionId: idSchema.optional(),
+			label: z.string().trim().max(120).optional(),
+			values: connectionValuesSchema,
+		}),
+		output: returns<IntegrationConnectionView>(),
+	},
+	/** Stops a sign-in that's waiting for the browser. */
+	"integrations.cancelSignIn": { input: z.void(), output: returns<void>() },
+	"integrations.check": { input: byId, output: returns<IntegrationConnectionView>() },
+	/** Removes the connection and its keys from this computer. */
+	"integrations.disconnect": { input: byId, output: returns<void>() },
+	/** Channels and people a chat connection can post to. */
+	"integrations.destinations": { input: byId, output: returns<Destination[]>() },
+	"integrations.deliveryDefaults": { input: z.void(), output: returns<DeliveryDefaults>() },
+	/** Sends the invoice PDF with the message through a connection; records it in the activity. */
+	"integrations.deliver": {
+		input: byId.extend({
+			connectionId: idSchema,
+			to: z.string().trim().min(1, "Choose who it goes to").max(320),
+			/** How `to` reads in the activity ("#billing" for a Slack channel id). */
+			toLabel: z.string().trim().max(200).optional(),
+			cc: z.array(z.email()).max(20),
+			subject: z.string().trim().min(1, "Add a subject").max(300),
+			body: z.string().max(10_000),
+			reminder: z.boolean(),
+		}),
+		output: returns<{ to: string }>(),
+	},
+
+	/** The invoice's active payment link, if any. */
+	"paymentLinks.get": {
+		input: z.object({ invoiceId: idSchema }),
+		output: returns<PaymentLink | null>(),
+	},
+	/** A link for the open balance (an existing one for the same amount is reused). */
+	"paymentLinks.create": {
+		input: z.object({ invoiceId: idSchema }),
+		output: returns<PaymentLink>(),
+	},
+	"paymentLinks.deactivate": { input: byId, output: returns<void>() },
+	/** Asks the provider whether the invoice's link was paid; records new payments. */
+	"paymentLinks.sync": {
+		input: z.object({ invoiceId: idSchema }),
+		output: returns<{ recorded: boolean }>(),
+	},
 	"emailTemplates.save": { input: emailTemplatesSchema, output: returns<EmailTemplates>() },
 
 	"exportSettings.get": { input: z.void(), output: returns<ExportSettings>() },
@@ -423,9 +571,9 @@ export const contract = {
 	"exportSettings.chooseFolder": { input: z.void(), output: returns<ExportSettings | null>() },
 	/** Shows an exported file in Finder / Explorer. */
 	"files.reveal": { input: z.object({ path: z.string().max(4096) }), output: returns<void>() },
-	/** Dashboard figures in one currency (the most used one when not given). */
+	/** Dashboard figures across every currency, each total kept apart per currency. */
 	"reports.dashboard": {
-		input: z.object({ currency: z.string().length(3).optional() }).optional(),
+		input: z.void(),
 		output: returns<DashboardReport>(),
 	},
 	/** Revenue per client and the tax summary for a period. */
@@ -535,6 +683,20 @@ export const contract = {
 		input: byId.extend({ reason: z.string().max(500).optional() }),
 		output: returns<Invoice>(),
 	},
+	"mcp.status": { input: z.void(), output: returns<McpStatus>() },
+	"mcp.setEnabled": { input: z.object({ enabled: z.boolean() }), output: returns<McpStatus>() },
+	/** Null = the default port. */
+	"mcp.setPort": {
+		input: z.object({ port: z.int().min(1024).max(65_535).nullable() }),
+		output: returns<McpStatus>(),
+	},
+	/** Copies a ready-to-paste setup, with the token, to the clipboard. */
+	"mcp.copySetup": {
+		input: z.object({ target: z.enum(MCP_SETUP_TARGETS) }),
+		output: returns<void>(),
+	},
+	/** Replaces the token; apps set up with the old one stop working. */
+	"mcp.resetToken": { input: z.void(), output: returns<McpStatus>() },
 } satisfies Record<string, { input: z.ZodType; output: unknown }>;
 
 export type Contract = typeof contract;

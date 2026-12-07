@@ -20,7 +20,6 @@ import {
 	Check,
 	DatabaseBackup,
 	FileText,
-	House,
 	Keyboard,
 	LayoutDashboard,
 	type LucideIcon,
@@ -212,7 +211,6 @@ export function CommandPalette({
 				hotkey: hotkeys["help.shortcuts"].hotkey,
 				run: actions.shortcuts,
 			},
-			go("home", "Home", "/home", House, hotkeys["nav.home"].hotkey),
 			go("dashboard", "Dashboard", "/dashboard", LayoutDashboard, hotkeys["nav.dashboard"].hotkey),
 			go("invoices", "Invoices", "/invoices", FileText, hotkeys["nav.invoices"].hotkey),
 			go("clients", "Clients", "/clients", Users, hotkeys["nav.clients"].hotkey),
@@ -376,7 +374,7 @@ export function CommandPalette({
 						placeholder="Search invoices and clients, or type a command…"
 						className="h-12 text-[0.9375rem]"
 					/>
-					<CommandList className="max-h-[min(420px,60vh)] p-1 [&_[data-slot=command-item]]:h-9 [&_[data-slot=command-item]]:px-2.5 [&_[data-slot=command-item]]:text-[0.9375rem] [&_[data-slot=command-item][data-selected=true]]:bg-primary/12">
+					<CommandList className="max-h-[min(420px,60vh)] p-1 [&_[data-slot=command-item]]:h-9 [&_[data-slot=command-item]]:px-2.5 [&_[data-slot=command-item]]:text-[0.9375rem] [&_[data-slot=command-item][data-selected=true]]:bg-accent">
 						{empty ? <CommandEmpty>Nothing matches “{query.trim()}”</CommandEmpty> : null}
 						{search ? (
 							<>

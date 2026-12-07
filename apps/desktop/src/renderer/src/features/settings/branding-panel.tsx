@@ -71,6 +71,7 @@ function sampleInvoice(
 		},
 		currency: null,
 		paymentTermsDays: null,
+		invoiceLocale: null,
 		notes: "",
 		contacts: [],
 		archivedAt: null,

@@ -1,6 +1,7 @@
 import {
 	type BusinessProfile,
 	formatInvoiceNumber,
+	matchInvoiceLocale,
 	profileInputSchema,
 	todayIso,
 	validateNumberPattern,
@@ -18,7 +19,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { ReactNode } from "react";
 import { FormProvider, useForm, useFormContext, useWatch } from "react-hook-form";
 import type { z } from "zod";
-import { CurrencyField, NumberField, TextField } from "../../components/form/fields";
+import {
+	CurrencyField,
+	InvoiceLocaleField,
+	NumberField,
+	TextField,
+} from "../../components/form/fields";
 import { PageSection } from "../../components/page";
 import { showSaveError } from "../../lib/forms";
 import { useSaveProfile } from "../../lib/queries";
@@ -39,6 +45,7 @@ function toFormValues(profile: BusinessProfile | null | undefined): ProfileValue
 			taxId: "",
 			address: emptyAddress,
 			defaultCurrency: "EUR",
+			invoiceLocale: matchInvoiceLocale(navigator.language),
 			paymentTermsDays: 14,
 			numberPattern: "INV-{YYYY}-{SEQ:4}",
 			nextSequence: 1,
@@ -188,7 +195,16 @@ function InvoicingPanel() {
 				{preview ? <PanelLabel>Next: {preview}</PanelLabel> : null}
 			</PanelHeader>
 			<PanelBody className="grid grid-cols-2 gap-x-4 gap-y-5">
-				<CurrencyField<ProfileValues> name="defaultCurrency" label="Default currency" />
+				<CurrencyField<ProfileValues>
+					name="defaultCurrency"
+					label="Default currency"
+					description="For new invoices, and the dashboard and reports convert other currencies into it."
+				/>
+				<InvoiceLocaleField<ProfileValues>
+					name="invoiceLocale"
+					label="Invoice language"
+					description="Words, numbers and dates on invoices. Clients can have their own."
+				/>
 				<NumberField<ProfileValues>
 					name="paymentTermsDays"
 					label="Payment terms"

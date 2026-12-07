@@ -5,7 +5,9 @@ import Logo from "./logo.astro";
 
 const path = Astro.url.pathname.replace(/\.html$/, "");
 const links = [
-	{ href: "/#features", label: "Features" },
+	{ href: "/#product", label: "Product" },
+	{ href: "/integrations", label: "Integrations" },
+	{ href: "/#own", label: "Local-first" },
 	{ href: "/#tour", label: "Tour" },
 	{ href: "/download", label: "Download" },
 	{ href: "/changelog", label: "Changelog" },
@@ -13,10 +15,10 @@ const links = [
 ---
 
 <header
-	class="sticky top-0 z-40 border-b border-transparent bg-background/60 backdrop-blur-2xl backdrop-saturate-[1.8] transition-colors [&.scrolled]:border-border"
+	class="sticky top-0 z-40 border-b bg-background/75 backdrop-blur-2xl backdrop-saturate-[1.8] transition-colors [&.scrolled]:bg-background/85"
 	data-header
 >
-	<div class="mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
+	<div class="mx-auto grid h-14 max-w-page grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
 		<Logo />
 		<nav class="hidden items-center gap-0.5 text-sm md:flex" aria-label="Main">
 			{
@@ -25,7 +27,7 @@ const links = [
 						href={link.href}
 						class:list={[
 							"rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-							path === link.href && "text-foreground",
+							(path === link.href || path.startsWith(`${link.href}/`)) && "text-foreground",
 						]}
 					>
 						{link.label}
@@ -70,14 +72,14 @@ const links = [
 			</a>
 			<a
 				href="/download"
-				class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-[filter] hover:brightness-110 [&_svg]:size-3.5"
+				class="inline-flex h-8 items-center gap-1.5 rounded-md bg-foreground px-3 text-sm font-medium text-background transition-opacity hover:opacity-90 [&_svg]:size-3.5"
 			>
 				Download
 				<ArrowUpRight />
 			</a>
 		</div>
 	</div>
-	<nav class="flex items-center gap-1 overflow-x-auto px-3 pb-2 text-sm md:hidden" aria-label="Main">
+	<nav class="flex items-center gap-1 overflow-x-auto border-t px-3 py-1.5 text-sm md:hidden" aria-label="Main">
 		{
 			links.map((link) => (
 				<a href={link.href} class="shrink-0 rounded-md px-2.5 py-1 text-muted-foreground hover:text-foreground">

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isCurrencyCode } from "./currency";
 import { isIsoDate } from "./dates";
+import { DEFAULT_INVOICE_LOCALE, invoiceLocaleSchema } from "./locale";
 import { validateNumberPattern } from "./numbering";
 
 /**
@@ -83,6 +84,8 @@ export const profileInputSchema = z.object({
 	address: addressSchema.default(addressSchema.parse({})),
 	taxId: text(50).default(""),
 	defaultCurrency: currencySchema.default("USD"),
+	/** Language and number/date format of invoices, unless the client has its own. */
+	invoiceLocale: invoiceLocaleSchema.default(DEFAULT_INVOICE_LOCALE),
 	paymentTermsDays: z.int().min(0).max(365).default(14),
 	numberPattern: z
 		.string()
@@ -126,6 +129,8 @@ export const clientInputSchema = z.object({
 	currency: currencySchema.nullable().default(null),
 	/** Overrides the business default payment terms. */
 	paymentTermsDays: z.int().min(0).max(365).nullable().default(null),
+	/** Overrides the business invoice language. */
+	invoiceLocale: invoiceLocaleSchema.nullable().default(null),
 	notes: text(2000).default(""),
 	/** Other people at the client; copied on invoice emails. */
 	contacts: z.array(clientContactSchema).max(20).default([]),

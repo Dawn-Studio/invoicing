@@ -2,18 +2,18 @@ import { useRef } from "react";
 import { useCountUp, useVisible } from "./shared";
 
 const STATS = [
-	{ value: 60, suffix: " s", label: "From a blank page to a sent invoice" },
-	{ value: 0, suffix: "", label: "Accounts to create. It's your computer" },
-	{ value: 10, suffix: "", label: "Colour palettes, light and dark" },
-	{ value: 3, suffix: "", label: "Platforms: macOS, Windows, Linux" },
+	{ value: 60, unit: "sec", label: "Blank page to sent invoice", code: "TIME" },
+	{ value: 0, unit: "accts", label: "Sign-ups. It's your computer", code: "ACCT" },
+	{ value: 14, unit: "days", label: "Of daily backups, kept for you", code: "BKUP" },
+	{ value: 3, unit: "OS", label: "macOS, Windows and Linux", code: "PLAT" },
 ];
 
-/** Numbers that count up as they scroll in, in tiles like the app's dashboard. */
+/** Key figures in a row, like a terminal's quote board. */
 export function Stats() {
 	const ref = useRef<HTMLDivElement>(null);
 	const visible = useVisible(ref, true);
 	return (
-		<div ref={ref} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+		<div ref={ref} className="grid grid-cols-2 lg:grid-cols-4">
 			{STATS.map((stat, index) => (
 				<Stat key={stat.label} {...stat} visible={visible} delay={index * 0.12} />
 			))}
@@ -23,25 +23,37 @@ export function Stats() {
 
 function Stat({
 	value,
-	suffix,
+	unit,
 	label,
+	code,
 	visible,
 	delay,
 }: {
 	value: number;
-	suffix: string;
+	unit: string;
 	label: string;
+	code: string;
 	visible: boolean;
 	delay: number;
 }) {
 	const current = useCountUp(value, visible, 1.4 + delay);
 	return (
-		<div className="rounded-xl border bg-card p-5">
-			<p className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-				{Math.round(current)}
-				<span className="text-brand-ink">{suffix}</span>
+		<div className="flex flex-col gap-12 px-5 py-10 sm:px-8 sm:py-12 lg:py-16">
+			<p className="flex items-center justify-between font-mono text-[0.6875rem] tracking-[0.1em] text-muted-foreground uppercase">
+				{code}
+				<span className="size-1.5 rounded-full bg-brand-ink" />
 			</p>
-			<p className="mt-2 text-sm text-muted-foreground">{label}</p>
+			<div>
+				<p className="flex items-baseline gap-2">
+					<span className="text-4xl font-medium tracking-[-0.04em] tabular-nums sm:text-5xl">
+						{Math.round(current)}
+					</span>
+					<span className="rounded-[5px] border bg-muted/40 px-1.5 py-px font-mono text-[0.6875rem] text-muted-foreground uppercase">
+						{unit}
+					</span>
+				</p>
+				<p className="mt-3 text-sm text-muted-foreground">{label}</p>
+			</div>
 		</div>
 	);
 }

@@ -3,10 +3,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
+	type ChatTemplates,
+	DEFAULT_CHAT_TEMPLATES,
 	DEFAULT_EMAIL_TEMPLATES,
 	DomainError,
 	type EmailTemplates,
 	exportFileName,
+	type Invoice,
+	type InvoiceSnapshot,
 } from "@dawnstudio/core";
 import type { Repositories } from "@dawnstudio/db";
 import { app, shell } from "electron";
@@ -32,6 +36,22 @@ export function getEmailTemplates(repos: Repositories): EmailTemplates {
 export function saveEmailTemplates(repos: Repositories, templates: EmailTemplates) {
 	repos.settings.set(TEMPLATES_KEY, templates);
 	return getEmailTemplates(repos);
+}
+
+/** The messages sent with the PDF to Slack (no subject). */
+const CHAT_TEMPLATES_KEY = "chat.templates";
+
+export function getChatTemplates(repos: Repositories): ChatTemplates {
+	const saved = repos.settings.get<Partial<ChatTemplates>>(CHAT_TEMPLATES_KEY) ?? {};
+	return {
+		invoice: { ...DEFAULT_CHAT_TEMPLATES.invoice, ...saved.invoice },
+		reminder: { ...DEFAULT_CHAT_TEMPLATES.reminder, ...saved.reminder },
+	};
+}
+
+export function saveChatTemplates(repos: Repositories, templates: ChatTemplates) {
+	repos.settings.set(CHAT_TEMPLATES_KEY, templates);
+	return getChatTemplates(repos);
 }
 
 export interface EmailRequest {
@@ -66,22 +86,36 @@ on run argv
 	end tell
 end run`;
 
+/** An issued invoice's PDF, named with the export pattern, ready to attach. */
+export async function invoicePdf(
+	repos: Repositories,
+	invoiceId: string,
+): Promise<{
+	invoice: Invoice & { snapshot: InvoiceSnapshot; number: string };
+	fileName: string;
+	content: Buffer;
+}> {
+	const invoice = repos.invoices.get(invoiceId);
+	const { snapshot, number } = invoice;
+	if (!snapshot || !number) {
+		throw new DomainError("INVALID_STATE", "Issue the invoice before sending it");
+	}
+	const fileName = exportFileName(getExportSettings(repos).pattern, {
+		number,
+		client: snapshot.client.name,
+		date: invoice.issueDate,
+	});
+	return { invoice: { ...invoice, snapshot, number }, fileName, content: await renderPdf(invoice) };
+}
+
 export async function prepareEmail(
 	repos: Repositories,
 	request: EmailRequest,
 ): Promise<{ fileName: string }> {
-	const invoice = repos.invoices.get(request.id);
-	if (!invoice.snapshot || !invoice.number) {
-		throw new DomainError("INVALID_STATE", "Issue the invoice before sending it");
-	}
-	const fileName = exportFileName(getExportSettings(repos).pattern, {
-		number: invoice.number,
-		client: invoice.snapshot.client.name,
-		date: invoice.issueDate,
-	});
+	const { fileName, content } = await invoicePdf(repos, request.id);
 	mkdirSync(outbox(), { recursive: true });
 	const path = join(outbox(), fileName);
-	writeFileSync(path, await renderPdf(invoice));
+	writeFileSync(path, content);
 
 	if (request.app === "mail") {
 		if (process.platform !== "darwin") {

@@ -1,4 +1,4 @@
-import { date, money } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -22,6 +22,7 @@ export function ModernTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date, money } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="pb-14">
 			<div className="h-2.5" style={{ backgroundColor: accent }} />
@@ -37,7 +38,7 @@ export function ModernTemplate({
 					/>
 					<div className={branding.logoPosition === "right" ? "text-left" : "text-right"}>
 						<div className="text-[11px] font-medium tracking-[0.2em] text-neutral-500 uppercase">
-							Invoice
+							{t.invoice}
 						</div>
 						<div className="mt-1 text-[20px] font-semibold tracking-tight">
 							{invoice.number || placeholder("Number on issue")}
@@ -53,24 +54,24 @@ export function ModernTemplate({
 					style={{ backgroundColor: accent, color: onAccent(accent) }}
 				>
 					<div>
-						<div className="text-[11px] tracking-wider uppercase opacity-75">Amount due</div>
+						<div className="text-[11px] tracking-wider uppercase opacity-75">{t.amountDue}</div>
 						<div className="mt-1 text-[24px] leading-tight font-semibold tabular-nums">
 							{money(invoice.totals.total, invoice.currency)}
 						</div>
 					</div>
 					<div>
-						<div className="text-[11px] tracking-wider uppercase opacity-75">Due</div>
+						<div className="text-[11px] tracking-wider uppercase opacity-75">{t.due}</div>
 						<div className="mt-1 text-[15px] font-medium">{date(invoice.dueDate)}</div>
 					</div>
 					<div>
-						<div className="text-[11px] tracking-wider uppercase opacity-75">Issued</div>
+						<div className="text-[11px] tracking-wider uppercase opacity-75">{t.issued}</div>
 						<div className="mt-1 text-[15px] font-medium">{date(invoice.issueDate)}</div>
 					</div>
 				</section>
 
 				<section className="mt-10 grid grid-cols-2 gap-10">
-					<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
-					<Party label="From" party={invoice.issuer} />
+					<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
+					<Party label={t.from} party={invoice.issuer} />
 				</section>
 
 				<div className="mt-10">

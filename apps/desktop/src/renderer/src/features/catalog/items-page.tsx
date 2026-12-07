@@ -10,21 +10,20 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@dawnstudio/ui/components/empty";
-import { Input } from "@dawnstudio/ui/components/input";
 import { Label } from "@dawnstudio/ui/components/label";
-import {
-	Panel,
-	PanelBody,
-	PanelHeader,
-	PanelLabel,
-	PanelTitle,
-	RowList,
-} from "@dawnstudio/ui/components/panel";
 import { Switch } from "@dawnstudio/ui/components/switch";
-import { Package, Plus, Search } from "lucide-react";
+import { cn } from "@dawnstudio/ui/lib/utils";
+import { Package, Plus } from "lucide-react";
 import { useDeferredValue, useState } from "react";
+import {
+	ListHead,
+	ListSearch,
+	ListSummary,
+	ListToolbar,
+	listRowClass,
+} from "../../components/list";
 import { Page, PageSection } from "../../components/page";
-import { formatAmount, joinParts } from "../../lib/format";
+import { formatAmount } from "../../lib/format";
 import { useCatalog, useTaxRates } from "../../lib/queries";
 import { CatalogItemDialog, type ItemDialogState } from "./catalog-item-dialog";
 
@@ -39,9 +38,12 @@ export function ItemsPage() {
 	const isFiltered = query !== "" || includeArchived;
 	const add = () => setDialog({ mode: "new" });
 
+	const empty = !isPending && items?.length === 0 && !isFiltered;
+
 	return (
 		<Page
 			title="Items"
+			flush={!empty}
 			actions={
 				<Button size="sm" onClick={add}>
 					<Plus />
@@ -50,9 +52,9 @@ export function ItemsPage() {
 			}
 		>
 			<CatalogItemDialog state={dialog} onClose={() => setDialog({ mode: "closed" })} />
-			{!isPending && items?.length === 0 && !isFiltered ? (
+			{empty ? (
 				<PageSection>
-					<Empty className="rounded-xl border bg-panel py-16">
+					<Empty className="py-24">
 						<EmptyHeader>
 							<EmptyMedia variant="icon">
 								<Package />
@@ -72,79 +74,86 @@ export function ItemsPage() {
 					</Empty>
 				</PageSection>
 			) : (
-				<PageSection>
-					<Panel>
-						<PanelHeader>
-							<PanelTitle>{includeArchived ? "All items" : "Items"}</PanelTitle>
-							<div className="flex items-center gap-4">
-								<div className="flex items-center gap-2">
-									<Switch
-										id="show-archived-items"
-										checked={includeArchived}
-										onCheckedChange={setIncludeArchived}
-										size="sm"
-									/>
-									<Label
-										htmlFor="show-archived-items"
-										className="font-normal text-muted-foreground"
-									>
-										Show archived
-									</Label>
-								</div>
-								<PanelLabel>{items ? `${items.length} shown` : ""}</PanelLabel>
-							</div>
-						</PanelHeader>
-						<PanelBody className="flex flex-col gap-5">
-							<div className="relative">
-								<Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-								<Input
-									value={search}
-									onChange={(event) => setSearch(event.target.value)}
-									placeholder="Search items"
-									className="pl-9"
-									aria-label="Search items"
+				<>
+					<PageSection>
+						<ListToolbar>
+							<div className="flex items-center gap-2">
+								<Switch
+									id="show-archived-items"
+									checked={includeArchived}
+									onCheckedChange={setIncludeArchived}
+									size="sm"
 								/>
+								<Label htmlFor="show-archived-items" className="font-normal text-muted-foreground">
+									Show archived
+								</Label>
 							</div>
-							{items?.length === 0 ? (
-								<p className="py-6 text-center text-[0.9375rem] text-muted-foreground">
-									No items match “{query}”.
-								</p>
-							) : (
-								<RowList className="my-0 [&>li]:py-0">
-									{items?.map((item) => {
-										const tax = taxRates.find((rate) => rate.id === item.taxRateId);
-										return (
-											<li key={item.id}>
-												<button
-													type="button"
-													onClick={() => setDialog({ mode: "edit", item })}
-													className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-lg px-3 py-4 text-left transition-colors hover:bg-accent/60"
-												>
-													<div className="min-w-0 flex-1">
-														<div className="flex items-center gap-2 text-[0.9375rem]">
-															<span className="truncate">{item.description}</span>
-															{item.archivedAt ? <Badge variant="outline">Archived</Badge> : null}
-														</div>
-														<div className="truncate text-sm text-muted-foreground">
-															{joinParts(
-																item.unit ? `per ${item.unit}` : "fixed",
-																tax ? `${tax.name} ${formatRate(tax.rate)}%` : "no tax",
-															)}
-														</div>
-													</div>
-													<span className="tabular-nums">
-														{formatAmount(item.unitPrice, item.currency)}
+							<ListSearch
+								value={search}
+								onChange={setSearch}
+								placeholder="Search items"
+								label="Search items"
+								className="ml-auto"
+							/>
+						</ListToolbar>
+					</PageSection>
+					<PageSection>
+						<ListHead>
+							<span className="min-w-0 flex-1">Item</span>
+							<span className="hidden w-28 shrink-0 md:block">Billed</span>
+							<span className="hidden w-40 shrink-0 md:block">Tax</span>
+							<span className="w-28 shrink-0 text-right">Price</span>
+							<span className="w-10 shrink-0" />
+						</ListHead>
+						{items?.length === 0 ? (
+							<p className="border-b py-16 text-center text-[0.9375rem] text-muted-foreground">
+								No items match “{query}”.
+							</p>
+						) : (
+							<ul className="flex flex-col">
+								{items?.map((item) => {
+									const tax = taxRates.find((rate) => rate.id === item.taxRateId);
+									return (
+										<li key={item.id}>
+											<button
+												type="button"
+												onClick={() => setDialog({ mode: "edit", item })}
+												className={cn(
+													listRowClass({}),
+													"w-full text-left hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none",
+												)}
+											>
+												<span className="flex min-w-0 flex-1 items-center gap-2">
+													<span
+														className={cn("truncate", item.archivedAt && "text-muted-foreground")}
+													>
+														{item.description}
 													</span>
+													{item.archivedAt ? <Badge variant="outline">Archived</Badge> : null}
+												</span>
+												<span className="hidden w-28 shrink-0 truncate text-sm text-muted-foreground md:block">
+													{item.unit ? `Per ${item.unit}` : "Fixed"}
+												</span>
+												<span className="hidden w-40 shrink-0 truncate text-sm text-muted-foreground md:block">
+													{tax ? `${tax.name} ${formatRate(tax.rate)}%` : "No tax"}
+												</span>
+												<span className="w-28 shrink-0 text-right tabular-nums">
+													{formatAmount(item.unitPrice, item.currency)}
+												</span>
+												<span className="w-10 shrink-0">
 													<UnitTag>{item.currency}</UnitTag>
-												</button>
-											</li>
-										);
-									})}
-								</RowList>
-							)}
-						</PanelBody>
-					</Panel>
-				</PageSection>
+												</span>
+											</button>
+										</li>
+									);
+								})}
+							</ul>
+						)}
+						<ListSummary>
+							<span>{items ? `${items.length} ${items.length === 1 ? "item" : "items"}` : ""}</span>
+						</ListSummary>
+					</PageSection>
+				</>
 			)}
 		</Page>
 	);

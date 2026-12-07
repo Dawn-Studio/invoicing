@@ -4,7 +4,8 @@
 @import "@fontsource/be-vietnam-pro/500.css";
 @import "@fontsource/be-vietnam-pro/600.css";
 @import "@fontsource/be-vietnam-pro/700.css";
-@import "@fontsource-variable/inter";
+/* Inter with the optical-size axis: text cuts at small sizes, display cuts for headings. */
+@import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/source-serif-4";
 @import "./theme.css";
@@ -18,8 +19,19 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-	--font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+	--font-sans: var(--font-ui);
 	--font-mono: "Geist Mono Variable", ui-monospace, monospace;
+	/* Attio-like elevation, softer than Tailwind's defaults; values per theme in theme.css. */
+	--shadow-xs: var(--elevation-xs);
+	--shadow-sm: var(--elevation-sm);
+	--shadow-md: var(--elevation-md);
+	--shadow-lg: var(--elevation-lg);
+	--shadow-xl: var(--elevation-lg);
+	/* Motion: quick and settled. `ease-snappy` for most things, `ease-out-quint` for entrances. */
+	--ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+	--ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+	--default-transition-duration: 150ms;
+	--default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 	--color-panel: var(--panel);
 	--color-panel-header: var(--panel-header);
 	--color-background: var(--background);
@@ -54,6 +66,7 @@
 	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
 	--color-sidebar-accent: var(--sidebar-accent);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-active: var(--sidebar-active);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
 	/* Multiplicative scale so --radius: 0 stays valid (no negative radii). */
@@ -74,11 +87,24 @@
 	}
 	body {
 		@apply bg-background text-foreground font-sans antialiased;
-		letter-spacing: -0.005em;
+		letter-spacing: -0.006em;
+		font-optical-sizing: auto;
+		/* Inter: a tailed l, so "Il1" never blur together in names and numbers. */
+		font-feature-settings: "cv05";
+		text-rendering: optimizeLegibility;
 	}
-	/* One weight for every Lucide icon. */
+	/* Headings sit tighter, like Inter Display. */
+	h1,
+	h2,
+	h3 {
+		letter-spacing: -0.012em;
+	}
+	/* One weight for every Lucide icon: fine lines that read as drawn, not stamped. */
 	svg.lucide {
-		stroke-width: 1.75;
+		stroke-width: 1.6;
+	}
+	::selection {
+		background: color-mix(in oklab, var(--foreground) 14%, transparent);
 	}
 }
 
@@ -95,20 +121,44 @@ html.dark[data-glass="true"][data-palette] {
 	--sidebar: var(--glass-tint);
 }
 
+/* Menus, popovers and dialogs are solid surfaces (Chromium can't blur page content drawn on
+   a transparent glass window, so see-through menus would ghost the text underneath). */
+
 /*
- * Menus over a glass window: Chromium can't blur page content drawn on a transparent window
- * (backdrop-filter only works over opaque pixels), so over the vibrancy sidebar a see-through
- * menu showed the text underneath, sharp. Any transparency ghosts it, so menus are solid here.
+ * Icon chip: a small flat tinted square holding a glyph. Size it with `size-*`;
+ * the icon inside takes ~55% of it.
  */
-html[data-glass="true"]
-	:is(
-		[data-slot="dropdown-menu-content"],
-		[data-slot="dropdown-menu-sub-content"],
-		[data-slot="popover-content"],
-		[data-slot="select-content"],
-		[data-slot="tooltip-content"]
-	) {
-	background-color: var(--popover);
+@utility icon-chip {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	border-radius: calc(var(--radius) * 0.8);
+	background-color: var(--secondary);
+	color: var(--muted-foreground);
+	& > svg {
+		width: 55%;
+		height: 55%;
+	}
+}
+
+/* Soft tactile press for clickable surfaces. */
+@utility pressable {
+	transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+	transition-duration: 150ms;
+	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+	&:active:not(:disabled) {
+		transform: scale(0.98);
+	}
+}
+
+/* Dots that fade out towards the edges: Attio's quiet canvas texture. */
+@utility dot-grid {
+	background-image: radial-gradient(
+		color-mix(in oklab, var(--foreground) 13%, transparent) 1px,
+		transparent 1.3px
+	);
+	background-size: 20px 20px;
 }
 
 /* Text that shimmers while something runs (assistant tool steps). Keeps the text's colour. */

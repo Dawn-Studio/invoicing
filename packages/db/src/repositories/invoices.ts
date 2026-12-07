@@ -76,6 +76,33 @@ export function invoiceRepository(ctx: RepositoryContext) {
 		return row;
 	};
 
+	/** Stores a checked payment and marks the invoice paid when it settles the balance. */
+	const applyPayment = (
+		row: typeof invoices.$inferSelect,
+		payment: Omit<Payment, "id" | "invoiceId" | "createdAt">,
+	) => {
+		const timestamp = now();
+		db.insert(payments)
+			.values({ ...payment, id: newId(), invoiceId: row.id, createdAt: timestamp })
+			.run();
+		recordEvent(row.id, "payment", {
+			amount: payment.amount,
+			date: payment.date,
+			method: payment.method,
+		});
+		const amountPaid = row.amountPaid + payment.amount;
+		const settled = amountPaid >= row.total;
+		db.update(invoices)
+			.set({
+				amountPaid,
+				...(settled ? { status: "paid" as const, paidAt: timestamp } : {}),
+				updatedAt: timestamp,
+			})
+			.where(eq(invoices.id, row.id))
+			.run();
+		if (settled) recordEvent(row.id, "paid");
+	};
+
 	/** Writes draft fields and items, recomputing the stored totals. */
 	const writeDraft = (id: string, input: InvoiceDraftInput) => {
 		const draft = invoiceDraftInputSchema.parse(input);
@@ -337,27 +364,39 @@ export function invoiceRepository(ctx: RepositoryContext) {
 				if (payment.date < row.issueDate) {
 					throw new DomainError("VALIDATION", "Payment date can't be before the issue date");
 				}
-				const timestamp = now();
-				db.insert(payments)
-					.values({ ...payment, id: newId(), invoiceId, createdAt: timestamp })
-					.run();
-				recordEvent(invoiceId, "payment", {
-					amount: payment.amount,
-					date: payment.date,
-					method: payment.method,
-				});
-				const amountPaid = row.amountPaid + payment.amount;
-				const settled = amountPaid >= row.total;
-				db.update(invoices)
-					.set({
-						amountPaid,
-						...(settled ? { status: "paid" as const, paidAt: timestamp } : {}),
-						updatedAt: timestamp,
-					})
-					.where(eq(invoices.id, invoiceId))
-					.run();
-				if (settled) recordEvent(invoiceId, "paid");
+				applyPayment(row, { ...payment, reference: null });
 				return get(invoiceId);
+			});
+		},
+
+		/**
+		 * Records a payment a provider reported (Stripe), once per `reference`. Payments seen
+		 * before, and invoices that are no longer open, are skipped; an amount above the balance
+		 * (paid by hand meanwhile) is capped at the balance. Returns whether one was recorded.
+		 */
+		recordProviderPayment(
+			invoiceId: string,
+			payment: { amount: number; date: string; method: string; reference: string },
+		): boolean {
+			return db.transaction(() => {
+				const seen = db
+					.select({ id: payments.id })
+					.from(payments)
+					.where(eq(payments.reference, payment.reference))
+					.get();
+				if (seen) return false;
+				const row = findRow(invoiceId);
+				const balance = row.total - row.amountPaid;
+				if (row.status !== "issued" || balance <= 0) return false;
+				applyPayment(row, {
+					amount: Math.min(payment.amount, balance),
+					// biome-ignore lint/complexity/useMathMinMax: ISO date strings, not numbers.
+					date: payment.date < row.issueDate ? row.issueDate : payment.date,
+					method: payment.method,
+					note: "",
+					reference: payment.reference,
+				});
+				return true;
 			});
 		},
 
@@ -427,12 +466,25 @@ export function invoiceRepository(ctx: RepositoryContext) {
 			});
 		},
 
-		/** Notes in the timeline that the invoice (or a reminder) was emailed. */
-		recordSent(id: string, details: { to: string; reminder: boolean }): void {
+		/**
+		 * Notes in the timeline that the invoice (or a reminder) went out. `via` names the
+		 * integration that sent it; without one, the user sent it from their own email app.
+		 */
+		recordSent(id: string, details: { to: string; reminder: boolean; via?: string }): void {
 			const row = findRow(id);
 			if (!row.number)
 				throw new DomainError("INVALID_STATE", "Issue the invoice before sending it");
 			recordEvent(id, "sent", details);
+		},
+
+		/** Notes a payment link being made or switched off. */
+		recordPaymentLink(
+			id: string,
+			type: "paymentLinkCreated" | "paymentLinkDeactivated",
+			details: { provider: string; url?: string; reason?: string },
+		): void {
+			findRow(id);
+			recordEvent(id, type, details);
 		},
 
 		/** Notes a PDF export in the timeline. */

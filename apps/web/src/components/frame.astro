@@ -1,0 +1,21 @@
+---
+/**
+ * One band of the page: a hairline across the full width under it, and the content in the
+ * page's wide column (max-w-page).
+ */
+interface Props {
+	id?: string;
+	/** Classes for the full-width band (backgrounds). */
+	class?: string;
+	/** Classes for the content column (padding, layout). */
+	inner?: string;
+	label?: string;
+}
+const { id, class: className, inner, label } = Astro.props;
+---
+
+<section id={id} aria-label={label} class:list={["relative scroll-mt-14 border-b", className]}>
+	<div class:list={["relative mx-auto max-w-page", inner]}>
+		<slot />
+	</div>
+</section>

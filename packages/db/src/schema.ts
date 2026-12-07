@@ -2,13 +2,16 @@ import type {
 	Address,
 	Branding,
 	ClientContact,
+	ConnectionStatus,
 	Discount,
+	InvoiceLocale,
 	InvoiceSnapshot,
 	InvoiceStatus,
 	PaymentDetail,
+	PaymentLinkStatus,
 	TaxTotal,
 } from "@dawnstudio/core";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Column names are snake_case in SQLite (`casing: "snake_case"`); timestamps are Unix ms,
 // calendar dates are "YYYY-MM-DD" text, money is integer minor units.
@@ -29,6 +32,7 @@ export const businessProfiles = sqliteTable("business_profiles", {
 	taxId: text().notNull().default(""),
 	logoFile: text(),
 	defaultCurrency: text().notNull(),
+	invoiceLocale: text().$type<InvoiceLocale>().notNull().default("en-GB"),
 	paymentTermsDays: integer().notNull(),
 	numberPattern: text().notNull(),
 	nextSequence: integer().notNull(),
@@ -56,6 +60,7 @@ export const clients = sqliteTable("clients", {
 	taxId: text().notNull().default(""),
 	currency: text(),
 	paymentTermsDays: integer(),
+	invoiceLocale: text().$type<InvoiceLocale>(),
 	notes: text().notNull().default(""),
 	contacts: text({ mode: "json" }).$type<ClientContact[]>().notNull().default([]),
 	archivedAt: integer(),
@@ -149,9 +154,14 @@ export const payments = sqliteTable(
 		date: text().notNull(),
 		method: text().notNull().default(""),
 		note: text().notNull().default(""),
+		/** The provider's id for a payment it reported ("stripe:cs_…"); null for manual ones. */
+		reference: text(),
 		createdAt: integer().notNull(),
 	},
-	(t) => [index("payments_invoice_idx").on(t.invoiceId, t.date)],
+	(t) => [
+		index("payments_invoice_idx").on(t.invoiceId, t.date),
+		uniqueIndex("payments_reference_idx").on(t.reference),
+	],
 );
 
 export const invoiceEvents = sqliteTable(
@@ -187,4 +197,45 @@ export const assistantChats = sqliteTable(
 		...timestamps,
 	},
 	(t) => [index("assistant_chats_updated_idx").on(t.updatedAt)],
+);
+
+/**
+ * Connected integrations (email services, Stripe, Slack). Only non-secret settings live here;
+ * keys and tokens are in this computer's keychain under `secretRef`, so a backup never
+ * contains them.
+ */
+export const integrationConnections = sqliteTable("integration_connections", {
+	id: text().primaryKey(),
+	provider: text().notNull(),
+	label: text().notNull(),
+	config: text({ mode: "json" }).$type<Record<string, unknown>>().notNull(),
+	secretRef: text().notNull(),
+	status: text().$type<ConnectionStatus>().notNull(),
+	statusMessage: text().notNull().default(""),
+	lastCheckedAt: integer(),
+	...timestamps,
+});
+
+/** Online payment links made for invoices; their status is pulled from the provider. */
+export const paymentLinks = sqliteTable(
+	"payment_links",
+	{
+		id: text().primaryKey(),
+		invoiceId: text()
+			.notNull()
+			.references(() => invoices.id, { onDelete: "cascade" }),
+		connectionId: text().references(() => integrationConnections.id, { onDelete: "set null" }),
+		provider: text().notNull(),
+		externalId: text().notNull(),
+		url: text().notNull(),
+		amount: integer().notNull(),
+		currency: text().notNull(),
+		status: text().$type<PaymentLinkStatus>().notNull(),
+		lastCheckedAt: integer(),
+		...timestamps,
+	},
+	(t) => [
+		index("payment_links_invoice_idx").on(t.invoiceId, t.createdAt),
+		index("payment_links_status_idx").on(t.status),
+	],
 );

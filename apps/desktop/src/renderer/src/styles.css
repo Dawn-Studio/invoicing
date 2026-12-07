@@ -55,70 +55,122 @@ html.resizing [data-slot="sidebar-container"] {
 	transition: none;
 }
 
-/* Home: a slow aurora in the palette's colours behind the assistant. */
-.aurora-blob {
+/*
+ * The assistant's prompt pill. At rest: a narrow, fully round line with a thread of accent
+ * light orbiting its edge. Clicking in (or typing) grows it wider and taller and squares its
+ * corners towards the prompt box's. Unlayered, so it wins over the input group's own border and focus ring.
+ */
+@property --pill-angle {
+	syntax: "<angle>";
+	initial-value: 0deg;
+	inherits: false;
+}
+.prompt-pill {
+	--pill-radius: 26px;
+	max-width: 30rem;
+	border-radius: var(--pill-radius);
+	border: 1px solid var(--border);
+	background: color-mix(in oklab, var(--background) 86%, transparent);
+	backdrop-filter: blur(18px) saturate(1.6);
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 0.06),
+		0 12px 32px -14px rgb(0 0 0 / 0.28);
+	transition:
+		max-width 0.6s var(--ease-out-quint),
+		border-radius 0.5s var(--ease-out-quint),
+		border-color 0.2s var(--ease-snappy),
+		box-shadow 0.3s var(--ease-snappy),
+		background-color 0.3s var(--ease-snappy);
+}
+.dark .prompt-pill {
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 0.4),
+		0 14px 36px -12px rgb(0 0 0 / 0.7);
+}
+.prompt-pill:hover {
+	background: color-mix(in oklab, var(--background) 94%, transparent);
+}
+.prompt-pill[data-expanded] {
+	max-width: 44rem;
+	border-radius: calc(var(--radius) * 0.8);
+	background: var(--background);
+}
+.prompt-pill[data-focused] {
+	border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+	box-shadow:
+		0 0 0 4px color-mix(in oklab, var(--primary) 11%, transparent),
+		0 1px 2px rgb(0 0 0 / 0.06),
+		0 16px 40px -14px color-mix(in oklab, var(--primary) 38%, rgb(0 0 0 / 0.3));
+}
+.prompt-pill [data-slot="input-group"] {
+	border-radius: inherit;
+	border-color: transparent;
+	background: transparent;
+	box-shadow: none;
+}
+
+/* The assistant's prompt box: a soft fill, no outline or focus ring, so it sits in the panel. */
+.composer-seamless [data-slot="input-group"] {
+	border-color: transparent;
+	border-radius: inherit;
+	background: transparent;
+	box-shadow: none;
+}
+
+/* The orbiting thread of light on the border; brighter on hover and focus, calmer once writing. */
+.prompt-pill::before {
+	content: "";
 	position: absolute;
-	border-radius: 9999px;
-	filter: blur(90px);
-	will-change: transform;
-	animation: aurora-drift 22s ease-in-out infinite alternate;
-}
-.aurora-blob:nth-child(2) {
-	animation-duration: 28s;
-	animation-delay: -6s;
-}
-.aurora-blob:nth-child(3) {
-	animation-duration: 34s;
-	animation-delay: -12s;
-}
-@keyframes aurora-drift {
-	0% {
-		transform: translate3d(0, 0, 0) scale(1);
-	}
-	50% {
-		transform: translate3d(6%, -8%, 0) scale(1.12);
-	}
-	100% {
-		transform: translate3d(-8%, 6%, 0) scale(0.94);
-	}
-}
-
-/* Dots that fade out towards the edges. */
-.home-dots {
-	background-image: radial-gradient(
-		color-mix(in oklab, var(--foreground) 14%, transparent) 1px,
-		transparent 1.4px
+	inset: -1px;
+	z-index: 1;
+	border-radius: inherit;
+	padding: 1px;
+	pointer-events: none;
+	background: conic-gradient(
+		from var(--pill-angle),
+		transparent 0% 58%,
+		color-mix(in oklab, var(--primary) 35%, transparent) 70%,
+		var(--primary) 78%,
+		color-mix(in oklab, var(--primary) 35%, transparent) 86%,
+		transparent 94%
 	);
-	background-size: 22px 22px;
-	mask-image: radial-gradient(ellipse 70% 55% at 50% 38%, black, transparent 75%);
+	mask:
+		linear-gradient(#000 0 0) content-box exclude,
+		linear-gradient(#000 0 0);
+	opacity: 0.45;
+	animation: pill-orbit 6s linear infinite;
+	transition: opacity 0.4s var(--ease-snappy);
+}
+.prompt-pill:hover::before,
+.prompt-pill[data-focused]::before {
+	opacity: 0.9;
+}
+.prompt-pill[data-expanded]::before {
+	opacity: 0.35;
+}
+@keyframes pill-orbit {
+	to {
+		--pill-angle: 360deg;
+	}
 }
 
-/* A whisper of film grain, so the gradients don't band. */
-.home-grain {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-	opacity: 0.05;
-	mix-blend-mode: overlay;
+/* The toolbar settles in just after the box starts to grow. */
+.composer-tools-in {
+	animation: composer-tools-in 0.4s var(--ease-out-quint) 0.06s both;
 }
-
-/* The prompt box on Home: a soft halo in the accent. */
-.composer-glow {
-	box-shadow:
-		0 0 0 1px color-mix(in oklab, var(--primary) 28%, transparent),
-		0 18px 50px -18px color-mix(in oklab, var(--primary) 45%, transparent),
-		0 2px 6px rgb(0 0 0 / 0.06);
-}
-
-/* Focused: a slightly brighter edge and a soft wash, instead of the default 3px ring. */
-.composer-glow:has([data-slot="input-group-control"]:focus-visible) {
-	border-color: color-mix(in oklab, var(--primary) 55%, transparent);
-	box-shadow:
-		0 0 0 3px color-mix(in oklab, var(--primary) 12%, transparent),
-		0 18px 50px -18px color-mix(in oklab, var(--primary) 50%, transparent),
-		0 2px 6px rgb(0 0 0 / 0.06);
+@keyframes composer-tools-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.aurora-blob {
+	.prompt-pill::before,
+	.composer-tools-in {
 		animation: none;
+	}
+	.prompt-pill {
+		transition: none;
 	}
 }

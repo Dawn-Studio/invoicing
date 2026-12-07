@@ -18,7 +18,7 @@ const API =
 	(!app.isPackaged && process.env.INVOICING_OPENROUTER_API) || "https://openrouter.ai/api/v1";
 /** A capable, reasonably priced model with tools, images and PDFs. */
 export const DEFAULT_OPENROUTER_MODEL = "anthropic/claude-sonnet-5.5";
-const SITE = "https://invoicing.dawn.studio";
+const SITE = "https://invoicing.dawnstudio.co";
 const APP_TITLE = "Invoicing by Dawn Studio";
 
 export const openRouterKey = () => readCredentials().openrouter?.key ?? null;

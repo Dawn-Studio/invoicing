@@ -47,7 +47,7 @@ import {
 	openRouterModels,
 	setOpenRouterKey,
 } from "./openrouter";
-import { createTools, describeRecord, WRITE_TOOLS } from "./tools";
+import { createTools, describeRecord, type ToolServices, WRITE_TOOLS } from "./tools";
 
 const ENABLED_KEY = "assistant.enabled";
 
@@ -75,7 +75,11 @@ const requestSchema = z.object({
 export class Assistant {
 	private readonly running = new Map<string, AbortController>();
 
-	constructor(private readonly workspaces: WorkspaceManager) {}
+	constructor(
+		private readonly workspaces: WorkspaceManager,
+		/** PDFs and change notices; see `ToolServices`. */
+		private readonly services: ToolServices = {},
+	) {}
 
 	async status(): Promise<AssistantStatus> {
 		await loadCredentials();
@@ -227,7 +231,7 @@ export class Assistant {
 			if (!(await this.status()).enabled) {
 				throw new DomainError("VALIDATION", "The assistant is turned off for this workspace.");
 			}
-			const tools = createTools(() => repos);
+			const tools = createTools(() => repos, this.services);
 			const messages = await validateUIMessages<UIMessage>({
 				messages: request.messages,
 				tools,
@@ -292,7 +296,7 @@ function instructions(repos: Repositories, screen: AssistantScreen, autoApprove:
 		autoApprove
 			? "- Changes happen immediately (the user turned off approvals). Only create or change what the user clearly asked for, and say afterwards exactly what you changed."
 			: "- To create or change data, call the tool directly: the user reviews and approves each change in the app, so don't ask for confirmation in text first.",
-		"- You can only create drafts. The user issues, sends, records payments and deletes in the app; point them there.",
+		"- You can create clients, drafts and saved items, change drafts, issue a draft (only when the user asks: it gets its number and is locked) and save an issued invoice's PDF. The user sends, records payments and deletes in the app; point them there.",
 		'- Amounts and quantities are decimal strings in the invoice currency ("1250.50", "1.5").',
 		"- If something essential is missing (who to bill, what for, or a price), ask one short question.",
 		"- Read attached files carefully: timesheets, old invoices, quotes, emails. Turn them into lines or client details.",

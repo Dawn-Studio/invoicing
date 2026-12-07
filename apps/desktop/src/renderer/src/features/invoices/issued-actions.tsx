@@ -31,10 +31,11 @@ import {
 	Printer,
 	Send,
 } from "lucide-react";
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { showSaveError } from "../../lib/forms";
+import { usePaymentLink } from "../../lib/integrations";
 import { useDuplicateInvoice, useMarkPaid, useVoidInvoice } from "../../lib/queries";
 import { rpc } from "../../lib/rpc";
 import { PaymentDialog } from "./payment-dialog";
@@ -51,10 +52,28 @@ export function IssuedActions({ invoice }: { invoice: Invoice }) {
 	const voidInvoice = useVoidInvoice();
 	const [dialog, setDialog] = useState<"payment" | "void" | "send" | null>(null);
 
+	// "Send" on the invoice card in Claude opens the invoice with ?action=send.
+	const [params, setParams] = useSearchParams();
+	const requested = params.get("action");
+	useEffect(() => {
+		if (requested !== "send") return;
+		if (invoice.status !== "void") setDialog("send");
+		setParams(
+			(current) => {
+				current.delete("action");
+				return current;
+			},
+			{ replace: true },
+		);
+	}, [requested, invoice.status, setParams]);
+
+	const { data: paymentLink } = usePaymentLink(invoice.id);
 	const onCopySummary = async () => {
 		if (!invoice.snapshot) return;
 		try {
-			await navigator.clipboard.writeText(invoiceSummary(invoice.snapshot, invoice.amountPaid));
+			await navigator.clipboard.writeText(
+				invoiceSummary(invoice.snapshot, invoice.amountPaid, paymentLink?.url),
+			);
 			toast.success("Summary copied");
 		} catch (error) {
 			showSaveError(error);

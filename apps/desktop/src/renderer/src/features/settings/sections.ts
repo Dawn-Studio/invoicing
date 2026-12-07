@@ -1,5 +1,6 @@
 import {
 	Building2,
+	Cable,
 	DatabaseBackup,
 	FileText,
 	Info,
@@ -10,6 +11,7 @@ import {
 	Mail,
 	Paintbrush,
 	Percent,
+	Plug,
 	Sparkles,
 	SunMoon,
 } from "lucide-react";
@@ -70,9 +72,17 @@ export const SETTINGS_SECTIONS = [
 	},
 	{
 		id: "email",
-		label: "Email",
-		description: "The messages your mail app opens with when you send an invoice.",
+		label: "Messages",
+		description: "The text that goes with an invoice, by email or in Slack.",
 		icon: Mail,
+		group: "workspace",
+	},
+	{
+		id: "integrations",
+		label: "Integrations",
+		description:
+			"Send invoices by email or Slack from the app, and take card payments with Stripe.",
+		icon: Plug,
 		group: "workspace",
 	},
 	{
@@ -87,6 +97,14 @@ export const SETTINGS_SECTIONS = [
 		label: "Assistant",
 		description: "Connect OpenRouter or your ChatGPT plan, pick a model, and choose where it's on.",
 		icon: Sparkles,
+		group: "app",
+	},
+	{
+		id: "mcp",
+		label: "Claude & MCP",
+		description:
+			"Let Claude Code, Claude Desktop and other MCP apps on this computer look things up and create drafts.",
+		icon: Cable,
 		group: "app",
 	},
 	{

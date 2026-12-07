@@ -10,11 +10,13 @@ import { useAppHotkeyList, useAppHotkeys, useHotkey } from "@tanstack/react-hotk
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 import { type AppCommand, ROUTES } from "../../../shared/api";
 import { useStartInvoice } from "../features/invoices/use-start-invoice";
 import { useBackupActions } from "../features/settings/data-panel";
 import { UpdateToasts } from "../features/updates/update-notice";
 import { assistantPanel } from "../lib/assistant";
+import { bumpInvoiceRevision } from "../lib/external-changes";
 import { CommandPalette } from "./command-palette";
 import { Shortcut } from "./shortcut";
 
@@ -40,13 +42,46 @@ export function GlobalHotkeys() {
 	useHotkey(hotkeys["help.shortcuts"], () => setSheetOpen(true));
 	useHotkey(hotkeys["palette.open"], () => setPaletteOpen(true));
 	useHotkey(hotkeys["assistant.toggle"], assistantPanel.toggle);
-	useHotkey(hotkeys["nav.home"], () => navigate("/home"));
 	useHotkey(hotkeys["nav.dashboard"], () => navigate("/dashboard"));
 	useHotkey(hotkeys["nav.invoices"], () => navigate("/invoices"));
 	useHotkey(hotkeys["nav.clients"], () => navigate("/clients"));
 	useHotkey(hotkeys["nav.items"], () => navigate("/items"));
 	useHotkey(hotkeys["nav.reports"], () => navigate("/reports"));
 	useHotkey(hotkeys["nav.settings"], () => navigate("/settings"));
+
+	/** A background check recorded payments made through payment links. */
+	const paymentsSynced = (invoices: { id: string; number: string; paid: boolean }[]) => {
+		for (const key of ["invoices", "clients", "reports", "paymentLinks"]) {
+			void queryClient.invalidateQueries({ queryKey: [key] });
+		}
+		const [first] = invoices;
+		if (!first) return;
+		if (invoices.length > 1) {
+			toast.success(`${invoices.length} invoices were paid online`);
+			return;
+		}
+		toast.success(
+			first.paid ? `${first.number} was paid online` : `Payment received for ${first.number}`,
+			{
+				action: { label: "Open", onClick: () => navigate(`/invoices/${first.id}`) },
+			},
+		);
+	};
+
+	/**
+	 * The assistant or Claude changed something: refetch what's on screen, then let an open
+	 * draft editor reload. Changes from Claude get a toast, since they happen outside the app.
+	 */
+	const dataChanged = async (command: Extract<AppCommand, { type: "data.changed" }>) => {
+		await queryClient.invalidateQueries();
+		if (command.invoiceId) bumpInvoiceRevision(command.invoiceId);
+		if (command.source !== "mcp") return;
+		const { to } = command;
+		toast.success(
+			`Claude: ${command.message}`,
+			to ? { action: { label: "Open", onClick: () => navigate(to) } } : undefined,
+		);
+	};
 
 	// The listener is registered once; it always calls the latest handlers.
 	const handle = useRef<(command: AppCommand) => void>(() => {});
@@ -74,6 +109,12 @@ export function GlobalHotkeys() {
 				return void queryClient.invalidateQueries({ queryKey: ["preferences"] });
 			case "update.status":
 				return void queryClient.invalidateQueries({ queryKey: ["updates"] });
+			case "payments.synced":
+				return paymentsSynced(command.invoices);
+			case "open":
+				return navigate(command.to);
+			case "data.changed":
+				return void dataChanged(command);
 		}
 	};
 	useEffect(() => window.api.onCommand((command) => handle.current(command)), []);

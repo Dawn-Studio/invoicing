@@ -1,4 +1,4 @@
-import { brandingSchema, type TEMPLATES } from "@dawnstudio/core";
+import { brandingSchema, snapshotLocale, type TEMPLATES } from "@dawnstudio/core";
 import type { ComponentType } from "react";
 import { BannerTemplate } from "./banner";
 import { BoldTemplate } from "./bold";
@@ -8,6 +8,7 @@ import { CompactTemplate } from "./compact";
 import { CorporateTemplate } from "./corporate";
 import { EditorialTemplate } from "./editorial";
 import { GeometricTemplate } from "./geometric";
+import { InvoiceLocaleContext, invoiceLocaleValue } from "./i18n";
 import { LedgerTemplate } from "./ledger";
 import { LetterheadTemplate } from "./letterhead";
 import { MinimalTemplate } from "./minimal";
@@ -17,6 +18,7 @@ import { SidebarTemplate } from "./sidebar";
 import { StatementTemplate } from "./statement";
 import { type InvoiceTemplateProps, PAGE_SIZES, type TemplateProps } from "./types";
 
+export { INVOICE_TEXT, type InvoiceText } from "./i18n";
 export * from "./types";
 
 /**
@@ -112,10 +114,17 @@ export const brandingOf = (invoice: InvoiceTemplateProps["invoice"]) =>
 export const pageSizeOf = (invoice: InvoiceTemplateProps["invoice"]) =>
 	PAGE_SIZES[brandingOf(invoice).paperSize];
 
-/** Renders an invoice with the template its branding names, falling back to the default. */
+/**
+ * Renders an invoice with the template its branding names, falling back to the default, in
+ * the language and number format its snapshot names (never the computer's own).
+ */
 export function InvoiceDocument(props: InvoiceTemplateProps) {
 	const branding = brandingOf(props.invoice);
 	const Template =
 		templates[branding.template as keyof typeof templates]?.component ?? ClassicTemplate;
-	return <Template {...props} branding={branding} />;
+	return (
+		<InvoiceLocaleContext value={invoiceLocaleValue(snapshotLocale(props.invoice))}>
+			<Template {...props} branding={branding} />
+		</InvoiceLocaleContext>
+	);
 }

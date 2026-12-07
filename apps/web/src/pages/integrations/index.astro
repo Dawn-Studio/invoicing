@@ -1,0 +1,57 @@
+---
+import { ArrowUpRight } from "lucide-react";
+import { IntegrationBrowser } from "../../components/integration-browser";
+import { Reveal } from "../../components/reveal";
+import { CATEGORIES, INTEGRATIONS } from "../../integrations";
+import BaseLayout from "../../layouts/base-layout.astro";
+import { SITE } from "../../site";
+
+const requestUrl = `https://github.com/${SITE.repo}/issues`;
+const items = INTEGRATIONS.map(({ slug, name, category, summary, connect, keywords, mark }) => ({
+	slug,
+	name,
+	category,
+	summary,
+	connect,
+	keywords,
+	mark,
+}));
+const categories = CATEGORIES.map(({ id, label }) => ({ id, label }));
+---
+
+<BaseLayout
+	title="Integrations"
+	description="Send invoices with Gmail, Outlook, SMTP, Resend or Slack, get paid with Stripe, and use AI you already pay for: ChatGPT, OpenRouter, and Claude through MCP."
+>
+	<div class="mx-auto max-w-page px-5 sm:px-10 lg:px-14">
+		<Reveal client:load y={16}>
+			<header class="flex max-w-2xl flex-col gap-5 pt-20 pb-12 lg:pt-28 lg:pb-14">
+				<p class="flex items-center gap-2 font-mono text-[0.6875rem] tracking-[0.12em] text-muted-foreground uppercase">
+					<span class="size-1.5 rounded-[1px] bg-brand-ink"></span>
+					{INTEGRATIONS.length} integrations
+				</p>
+				<h1 class="text-[clamp(2.5rem,6vw,4rem)] leading-[1] font-semibold tracking-[-0.05em] text-balance">
+					Integrations
+				</h1>
+				<p class="text-[1.0625rem] leading-relaxed text-pretty text-muted-foreground">
+					Send invoices from your own email or Slack, add a Stripe pay button, and bring the AI you
+					already pay for. All optional. Keys stay in your system keychain, and the app talks to each
+					service directly.
+				</p>
+			</header>
+		</Reveal>
+
+		<IntegrationBrowser client:load items={items} categories={categories} requestUrl={requestUrl} />
+
+		<p class="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-14 pb-24 text-[0.9375rem] text-muted-foreground lg:pb-32">
+			Missing one you use?
+			<a
+				href={requestUrl}
+				class="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline [&_svg]:size-3.5"
+			>
+				Request it on GitHub
+				<ArrowUpRight />
+			</a>
+		</p>
+	</div>
+</BaseLayout>

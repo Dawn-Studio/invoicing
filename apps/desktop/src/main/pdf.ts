@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
 	type Branding,
@@ -195,6 +195,31 @@ export async function exportPdfs(repos: Repositories, ids: string[]) {
 	}
 	saveExportSettings(repos, { folder });
 	return { folder, firstPath, exported: exportedCount, skipped: ids.length - exportedCount };
+}
+
+/**
+ * Saves an issued invoice's PDF to the default export folder without asking (for the
+ * assistant and MCP apps). Never overwrites: a number is added to the name instead.
+ */
+export async function savePdf(
+	repos: Repositories,
+	invoiceId: string,
+): Promise<{ path: string; fileName: string }> {
+	const invoice = issuedOnly(repos.invoices.get(invoiceId));
+	const settings = getExportSettings(repos);
+	const name = exportFileName(settings.pattern, {
+		number: invoice.number,
+		client: invoice.snapshot.client.name,
+		date: invoice.issueDate,
+	});
+	const pdf = await renderPdf(invoice);
+	mkdirSync(settings.folder, { recursive: true });
+	const path = uniquePath(settings.folder, name);
+	writeFileSync(path, pdf);
+	const fileName = path.split(/[\\/]/).pop() ?? name;
+	repos.invoices.recordExport(invoice.id, fileName);
+	exported.add(path);
+	return { path, fileName };
 }
 
 function uniquePath(folder: string, fileName: string): string {

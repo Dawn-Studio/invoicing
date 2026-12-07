@@ -3,26 +3,34 @@
 Releases are built by GitHub Actions (`.github/workflows/release.yml`) and published as GitHub
 Releases. Installed apps check the latest published release for updates.
 
+The workflow runs on every push to `main`, but it only builds when the version in
+`apps/desktop/package.json` has no published release yet. Pushing without a version bump does
+nothing (the run stops after one step), so merge as often as you like.
+
 ## Cut a release
 
-1. Bump the version in `apps/desktop/package.json`:
+1. Bump the version in `apps/desktop/package.json` (it must go up, or installed apps won't
+   update):
 
    ```sh
    pnpm --filter @dawnstudio/desktop exec npm version 0.2.0 --no-git-tag-version
    ```
 
-2. Commit, tag and push. The tag must be `v` + that version:
+2. Commit and push (or merge a PR) to `main`:
 
    ```sh
    git commit -am "Release 0.2.0"
-   git tag v0.2.0
-   git push && git push origin v0.2.0
+   git push
    ```
 
-3. The workflow checks the code, creates a **draft** release with generated notes, and uploads
-   the builds from three runners. When all three jobs are green, open the draft on GitHub,
-   edit the notes, and **Publish**. Installed apps notice within a few hours (or right away
-   via _Check for Updates…_).
+3. The workflow checks the code, creates a draft release with generated notes, uploads the
+   builds from three runners and, once all three are green, publishes it and tags the commit
+   `v0.2.0`. Installed apps notice within a few hours (or right away via
+   _Check for Updates…_). Edit the notes on GitHub afterwards if you like.
+
+If a build fails, the draft stays behind with whatever was uploaded and nothing is published.
+Fix it and push again with the same version (the draft is reused), or rerun the workflow from
+the Actions tab (_Run workflow_).
 
 ## What gets built
 

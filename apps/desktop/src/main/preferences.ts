@@ -13,7 +13,7 @@ import {
 
 /**
  * App-wide preferences that belong to this computer rather than to a workspace: the theme,
- * where the window was, and the assistant's provider and models. Kept in `userData/preferences.json`; a missing or broken file means
+ * where the window was, the assistant's provider and models, and the MCP server. Kept in `userData/preferences.json`; a missing or broken file means
  * defaults.
  */
 
@@ -48,12 +48,22 @@ const defaultAssistant: AssistantPreferences = {
 	autoApprove: false,
 };
 
+const mcpSchema = z.object({
+	/** Claude and other MCP apps on this computer may use Invoicing's tools. */
+	enabled: z.boolean().catch(false),
+	/** Null = the default port (see main/mcp). */
+	port: z.int().min(1024).max(65_535).nullable().catch(null),
+});
+export type McpPreferences = z.infer<typeof mcpSchema>;
+const defaultMcp: McpPreferences = { enabled: false, port: null };
+
 const preferencesSchema = z.object({
 	theme: z.enum(["system", "light", "dark"]).catch("system"),
-	palette: z.enum(PALETTES).catch("lime"),
+	palette: z.enum(PALETTES).catch("violet"),
 	window: boundsSchema.nullable().catch(null),
 	assistant: assistantSchema.catch(defaultAssistant),
-	startScreen: z.enum(START_SCREENS).catch("home"),
+	startScreen: z.enum(START_SCREENS).catch("dashboard"),
+	mcp: mcpSchema.catch(defaultMcp),
 });
 type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -68,10 +78,11 @@ function read(): Preferences {
 	} catch {
 		cache = {
 			theme: "system",
-			palette: "lime",
+			palette: "violet",
 			window: null,
 			assistant: defaultAssistant,
-			startScreen: "home",
+			startScreen: "dashboard",
+			mcp: defaultMcp,
 		};
 	}
 	return cache;
@@ -114,4 +125,9 @@ export function setAssistantPreferences(patch: Partial<AssistantPreferences>) {
 export const getStartScreen = (): StartScreen => read().startScreen;
 export function setStartScreen(startScreen: StartScreen) {
 	if (startScreen !== read().startScreen) write({ startScreen });
+}
+
+export const getMcpPreferences = () => read().mcp;
+export function setMcpPreferences(patch: Partial<McpPreferences>) {
+	write({ mcp: { ...read().mcp, ...patch } });
 }

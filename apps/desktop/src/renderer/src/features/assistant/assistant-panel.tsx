@@ -9,10 +9,11 @@ import {
 } from "@dawnstudio/ui/components/dropdown-menu";
 import { useSidebar } from "@dawnstudio/ui/components/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@dawnstudio/ui/components/tooltip";
+import { cn } from "@dawnstudio/ui/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { History, Settings2, ShieldCheck, SquarePen, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { AssistantScreen } from "../../../../shared/api";
 import {
@@ -48,12 +49,12 @@ export function useScreen(): AssistantScreen {
 	return { type: match[1] === "invoices" ? "invoice" : "client", id: match[2] };
 }
 
-/** The assistant, docked on the right of every screen. ⌘J opens and closes it. */
+/**
+ * The assistant, docked on the right of every screen. Opens when a message is sent from the
+ * pill at the bottom, or with ⌘J; each opening starts a new conversation.
+ */
 export function AssistantPanel({ sidebarWidth }: { sidebarWidth: number }) {
-	const { open: wanted } = useAssistantPanel();
-	// Home is the assistant itself; no second one on the side.
-	const onHome = useLocation().pathname.startsWith("/home");
-	const open = wanted && !onHome;
+	const { open } = useAssistantPanel();
 	const { state } = useSidebar();
 	// Conversations belong to a workspace: switching starts fresh.
 	const { data: workspaces } = useWorkspaces();
@@ -106,7 +107,7 @@ export function AssistantPanel({ sidebarWidth }: { sidebarWidth: number }) {
 }
 
 function PanelContent() {
-	const { draft } = useAssistantPanel();
+	const { draft, pending } = useAssistantPanel();
 	const { data: status } = useAssistantStatus();
 	const { data: chats = [] } = useAssistantChats();
 	const queryClient = useQueryClient();
@@ -123,6 +124,12 @@ function PanelContent() {
 		() => setChat({ id: crypto.randomUUID(), title: "", messages: [] }),
 		[],
 	);
+
+	// A message sent from outside (the pill, "Plan my day") starts its own conversation, even
+	// with the panel already open on another one.
+	useEffect(() => {
+		if (pending) newChat();
+	}, [pending, newChat]);
 
 	const openChat = async (id: string) => {
 		try {
@@ -233,7 +240,7 @@ function PanelContent() {
 										<DropdownMenuItem
 											key={item.id}
 											onSelect={() => void openChat(item.id)}
-											className="group gap-2"
+											className={cn("group gap-2", item.id === chat.id && "bg-accent")}
 										>
 											<span className="min-w-0 flex-1 truncate">
 												{item.title || "New conversation"}
@@ -323,7 +330,7 @@ function Centered({
 }
 
 /** Shown once before the first message: what leaves this computer, and where it goes. */
-export function Disclosure({ chatgpt, onAccept }: { chatgpt: boolean; onAccept: () => void }) {
+function Disclosure({ chatgpt, onAccept }: { chatgpt: boolean; onAccept: () => void }) {
 	return (
 		<div className="flex flex-col gap-2.5 rounded-lg border bg-muted/40 p-3 text-sm">
 			<p className="flex items-center gap-2 font-medium">

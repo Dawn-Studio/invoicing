@@ -17,6 +17,7 @@ import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { Page, PageSection } from "../../components/page";
 import { LoadError, NotFound } from "../../components/states";
+import { useInvoiceRevision } from "../../lib/external-changes";
 import { formatAmount, formatIsoDate, formatTimestamp, joinParts } from "../../lib/format";
 import { showSaveError } from "../../lib/forms";
 import {
@@ -31,11 +32,13 @@ import { DraftEditor } from "./draft-editor";
 import { InvoicePreview } from "./invoice-preview";
 import { displayStatus, StatusBadge } from "./invoice-row";
 import { IssuedActions } from "./issued-actions";
+import { PaymentLinkPanel } from "./payment-link-panel";
 
 /** `/invoices/:id`: the editor for drafts, the locked invoice otherwise. */
 export function InvoicePage() {
 	const { id } = useParams();
 	const { data: invoice, isPending, error, refetch } = useInvoice(id);
+	const revision = useInvoiceRevision(id ?? "");
 
 	if (isPending) {
 		return (
@@ -61,9 +64,10 @@ export function InvoicePage() {
 			</Page>
 		);
 	}
-	// Remount per invoice so the editor starts from that draft's saved state.
+	// Remount per invoice so the editor starts from that draft's saved state, and again when
+	// the assistant or Claude changed it (the editor keeps its own copy of the form).
 	return invoice.status === "draft" ? (
-		<DraftEditor key={invoice.id} invoice={invoice} />
+		<DraftEditor key={`${invoice.id}:${revision}`} invoice={invoice} />
 	) : (
 		<IssuedInvoice invoice={invoice} />
 	);
@@ -140,6 +144,9 @@ function IssuedInvoice({ invoice }: { invoice: Invoice }) {
 								</DetailList>
 							</PanelBody>
 						</Panel>
+					</PageSection>
+					<PageSection>
+						<PaymentLinkPanel invoice={invoice} />
 					</PageSection>
 					<PageSection>
 						<PaymentsPanel invoice={invoice} />
@@ -256,10 +263,18 @@ function eventText(event: InvoiceEvent, currency: string): string {
 			return "Reopened";
 		case "exported":
 			return p.fileName ? `Exported ${String(p.fileName)}` : "PDF exported";
-		case "sent":
+		case "sent": {
+			const via = p.via ? ` via ${String(p.via)}` : "";
 			return p.reminder
-				? `Reminder sent to ${String(p.to ?? "")}`
-				: `Sent to ${String(p.to ?? "")}`;
+				? `Reminder sent to ${String(p.to ?? "")}${via}`
+				: `Sent to ${String(p.to ?? "")}${via}`;
+		}
+		case "paymentLinkCreated":
+			return `${String(p.provider ?? "Payment")} link created`;
+		case "paymentLinkDeactivated":
+			return p.reason
+				? `${String(p.provider ?? "Payment")} link switched off: ${String(p.reason)}`
+				: `${String(p.provider ?? "Payment")} link switched off`;
 		case "voided":
 			return p.reason ? `Voided: ${String(p.reason)}` : "Voided";
 	}

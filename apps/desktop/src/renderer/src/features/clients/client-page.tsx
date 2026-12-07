@@ -1,4 +1,4 @@
-import { type Client, clientInputSchema } from "@dawnstudio/core";
+import { type Client, clientInputSchema, INVOICE_LOCALE_NAMES } from "@dawnstudio/core";
 import { Alert, AlertDescription, AlertTitle } from "@dawnstudio/ui/components/alert";
 import { Button } from "@dawnstudio/ui/components/button";
 import {
@@ -16,7 +16,13 @@ import { FormProvider, useFieldArray, useForm, useFormContext } from "react-hook
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { CurrencyField, NumberField, TextareaField, TextField } from "../../components/form/fields";
+import {
+	CurrencyField,
+	InvoiceLocaleField,
+	NumberField,
+	TextareaField,
+	TextField,
+} from "../../components/form/fields";
 import { Page, PageSection } from "../../components/page";
 import { LoadError, NotFound } from "../../components/states";
 import { formatTimestamp } from "../../lib/format";
@@ -46,6 +52,7 @@ const emptyValues: Values = {
 	address: { line1: "", line2: "", city: "", region: "", postalCode: "", country: "" },
 	currency: null,
 	paymentTermsDays: null,
+	invoiceLocale: null,
 	notes: "",
 	contacts: [],
 };
@@ -247,6 +254,16 @@ function ClientForm({ client }: { client: Client | undefined }) {
 									min={0}
 									placeholder={
 										profile ? `${profile.paymentTermsDays} (business default)` : undefined
+									}
+								/>
+								<InvoiceLocaleField<Values>
+									name="invoiceLocale"
+									label="Invoice language"
+									description="Words, numbers and dates on this client's invoices."
+									emptyLabel={
+										profile
+											? `Business default (${INVOICE_LOCALE_NAMES[profile.invoiceLocale]})`
+											: "Business default"
 									}
 								/>
 								<TextareaField<Values>

@@ -33,7 +33,6 @@ export type AssistantStreamEvent =
 
 /** Places the native menu can take the user to. */
 export const ROUTES = {
-	home: "/home",
 	dashboard: "/dashboard",
 	invoices: "/invoices",
 	clients: "/clients",
@@ -58,7 +57,23 @@ export type AppCommand =
 	/** The theme was changed from the menu; settings should show the new value. */
 	| { type: "theme.changed" }
 	/** The update status changed (checking, found, downloaded…). */
-	| { type: "update.status" };
+	| { type: "update.status" }
+	/** A background check found payments made through payment links. */
+	| { type: "payments.synced"; invoices: { id: string; number: string; paid: boolean }[] }
+	/** Opens a screen by path, e.g. "/invoices/…?action=send" (from "Open in Invoicing" in Claude). */
+	| { type: "open"; to: string }
+	/**
+	 * The assistant or an MCP app (Claude) changed data: refresh what's on screen. Changes from
+	 * MCP also get a toast; `to` is where the change can be seen.
+	 */
+	| {
+			type: "data.changed";
+			source: "assistant" | "mcp";
+			tool: string;
+			invoiceId: string | null;
+			to: string | null;
+			message: string;
+	  };
 
 /** What the preload script exposes on `window.api`. */
 export interface DesktopApi {

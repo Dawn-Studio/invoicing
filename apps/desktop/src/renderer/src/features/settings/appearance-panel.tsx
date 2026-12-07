@@ -17,15 +17,15 @@ const OPTIONS: { value: Theme; label: string }[] = [
 	{ value: "dark", label: "Dark" },
 ];
 
-/** A tiny window in the given palette: sidebar, title bar, a couple of rows, a lime accent. */
+/** A tiny window in the given tone: sidebar, title bar, a couple of rows, the accent. */
 function Thumbnail({ tone }: { tone: "light" | "dark" }) {
 	const dark = tone === "dark";
 	return (
 		<span
-			className={cn("flex h-full w-full overflow-hidden", dark ? "bg-[#0e100c]" : "bg-[#ffffff]")}
+			className={cn("flex h-full w-full overflow-hidden", dark ? "bg-[#131416]" : "bg-[#ffffff]")}
 		>
 			<span
-				className={cn("flex w-[30%] flex-col gap-1 p-1.5", dark ? "bg-[#1a1d17]" : "bg-[#f1f2ee]")}
+				className={cn("flex w-[30%] flex-col gap-1 p-1.5", dark ? "bg-[#0e0f10]" : "bg-[#f3f4f6]")}
 			>
 				<span className="h-1 w-3/4 rounded-full bg-primary" />
 				<span className={cn("h-1 w-full rounded-full", dark ? "bg-white/15" : "bg-black/10")} />

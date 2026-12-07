@@ -14,7 +14,7 @@ import {
 const api: DesktopApi = {
 	platform: process.platform,
 	glass: process.argv.includes("--glass"),
-	palette: String(ipcRenderer.sendSync(PALETTE_CHANNEL) ?? "lime"),
+	palette: String(ipcRenderer.sendSync(PALETTE_CHANNEL) ?? "violet"),
 	invoke: (channel, input) => ipcRenderer.invoke(RPC_CHANNEL, channel, input),
 	assistant: (request, listener) => {
 		const handle = (_event: IpcRendererEvent, event: AssistantStreamEvent) => {

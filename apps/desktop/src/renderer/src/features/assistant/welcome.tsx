@@ -1,8 +1,8 @@
-import { formatMoney } from "@dawnstudio/core";
 import { cn } from "@dawnstudio/ui/lib/utils";
 import { CircleAlert, FileText, Wallet } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { assistantPanel } from "../../lib/assistant";
+import { formatMoneyTotal } from "../../lib/format";
 import { useLogo, useProfile, useRpcQuery, useWorkspaces } from "../../lib/queries";
 import { WorkspaceAvatar } from "../workspaces/workspace-avatar";
 
@@ -14,16 +14,16 @@ export const WELCOME_SUGGESTIONS = [
 ];
 
 /** The workspace's mark (its avatar, else the business logo, else its initials), so you know where you are. */
-function WorkspaceMark({ large }: { large: boolean }) {
+function WorkspaceMark() {
 	const { data: logo } = useLogo();
 	const { data: workspaces } = useWorkspaces();
 	const workspace = workspaces?.workspaces.find((w) => w.id === workspaces.activeId);
-	const box = large ? "size-14 rounded-2xl" : "size-11 rounded-xl";
+	const box = "size-10 rounded-xl";
 	if (logo && !workspace?.avatarFile) {
 		return (
 			<span
 				className={cn(
-					"flex items-center justify-center overflow-hidden border bg-white p-2 shadow-sm",
+					"flex items-center justify-center overflow-hidden border bg-white p-1.5 shadow-sm",
 					box,
 				)}
 			>
@@ -37,50 +37,32 @@ function WorkspaceMark({ large }: { large: boolean }) {
 			id={workspace.id}
 			name={workspace.name}
 			avatarFile={workspace.avatarFile}
-			className={cn("shadow-sm", box, large ? "text-lg" : "text-sm")}
+			className={cn("text-sm shadow-sm", box)}
 		/>
 	);
 }
 
 /** Above the prompt before the first message: where you are, and what needs attention. */
-export function AssistantWelcome({
-	size = "page",
-	subtitle,
-}: {
-	size?: "page" | "panel";
-	subtitle?: string;
-}) {
+export function AssistantWelcome() {
 	const reduced = useReducedMotion();
-	const page = size === "page";
 	return (
 		<motion.div
-			initial={reduced ? false : { opacity: 0, y: 10, filter: "blur(6px)" }}
+			initial={reduced ? false : { opacity: 0, y: 6, filter: "blur(4px)" }}
 			animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-			transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-			className="flex flex-col items-center gap-4 text-center"
+			transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+			className="flex flex-col items-center gap-3 text-center"
 		>
-			<WorkspaceMark large={page} />
-			<h1
-				className={cn(
-					"bg-[linear-gradient(180deg,var(--foreground),color-mix(in_oklab,var(--foreground)_55%,var(--brand-ink)))] bg-clip-text font-semibold text-balance text-transparent",
-					page ? "text-[2.375rem] leading-[1.1] tracking-[-0.035em]" : "text-xl tracking-tight",
-				)}
-			>
+			<WorkspaceMark />
+			<h1 className="text-xl font-semibold tracking-tight text-balance">
 				What are we invoicing today?
 			</h1>
-			{subtitle ? (
-				<p className="-mt-1 max-w-md text-[0.9375rem] text-pretty text-muted-foreground">
-					{subtitle}
-				</p>
-			) : (
-				<Summary compact={!page} />
-			)}
+			<Summary />
 		</motion.div>
 	);
 }
 
 /** Outstanding, overdue and drafts; each one fills in a prompt about it. */
-function Summary({ compact }: { compact: boolean }) {
+function Summary() {
 	const { data: profile } = useProfile();
 	const { data: report } = useRpcQuery("reports.dashboard", undefined, {
 		enabled: Boolean(profile),
@@ -89,7 +71,7 @@ function Summary({ compact }: { compact: boolean }) {
 	const chips = [
 		report.outstanding.count > 0 && {
 			icon: Wallet,
-			label: `${formatMoney(report.outstanding.amount, report.currency)} outstanding`,
+			label: `${formatMoneyTotal(report.outstanding, report.currency)} outstanding`,
 			prompt: "Who owes me money right now, and how much each?",
 			tone: "",
 		},
@@ -114,10 +96,7 @@ function Summary({ compact }: { compact: boolean }) {
 					key={label}
 					type="button"
 					onClick={() => assistantPanel.prefill(prompt)}
-					className={cn(
-						"inline-flex items-center gap-1.5 rounded-md border bg-background/60 text-muted-foreground backdrop-blur transition-colors hover:bg-accent hover:text-foreground",
-						compact ? "h-6 px-2 text-xs" : "h-7 px-2.5 text-[0.8125rem]",
-					)}
+					className="inline-flex h-6 items-center gap-1.5 rounded-md border bg-background px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				>
 					<Icon className={cn("size-3.5", tone)} />
 					{label}
@@ -145,7 +124,7 @@ export function SuggestionChips({
 					type="button"
 					disabled={disabled}
 					onClick={() => onPick(suggestion)}
-					className="h-7 rounded-md border border-border/70 bg-background/50 px-2.5 text-xs text-muted-foreground backdrop-blur transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+					className="h-7 rounded-md border border-border/70 bg-background px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
 				>
 					{suggestion}
 				</button>

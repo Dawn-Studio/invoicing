@@ -1,4 +1,4 @@
-import { date, money } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -22,6 +22,7 @@ export function ReceiptTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date, money } = useInvoiceLocale();
 	const dashed = "border-t border-dashed border-neutral-400";
 	return (
 		<Sheet branding={branding} stamp={stamp} className="items-center px-14 py-12">
@@ -33,18 +34,18 @@ export function ReceiptTemplate({
 						draft={draft}
 						className="max-h-14 max-w-[200px]"
 					/>
-					<div className="text-[11px] tracking-[0.3em] text-neutral-500 uppercase">Invoice</div>
+					<div className="text-[11px] tracking-[0.3em] text-neutral-500 uppercase">{t.invoice}</div>
 					<div className="font-mono text-[13px]">
 						<InvoiceNumber invoice={invoice} draft={draft} />
 					</div>
 				</header>
 				<div className={`mt-6 ${dashed}`} />
 				<section className="mt-5 grid grid-cols-2 gap-6">
-					<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
+					<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
 					<dl className="grid grid-cols-[auto_auto] content-start justify-end gap-x-4 gap-y-1 text-right">
-						<dt className="text-neutral-500">Issued</dt>
+						<dt className="text-neutral-500">{t.issued}</dt>
 						<dd>{date(invoice.issueDate)}</dd>
-						<dt className="text-neutral-500">Due</dt>
+						<dt className="text-neutral-500">{t.due}</dt>
 						<dd>{date(invoice.dueDate)}</dd>
 					</dl>
 				</section>
@@ -62,14 +63,18 @@ export function ReceiptTemplate({
 				</section>
 				<div className={`mt-6 ${dashed}`} />
 				<div className="mt-4 text-center">
-					<div className="text-[11px] tracking-[0.2em] text-neutral-500 uppercase">Amount due</div>
+					<div className="text-[11px] tracking-[0.2em] text-neutral-500 uppercase">
+						{t.amountDue}
+					</div>
 					<div
 						className="mt-1 text-[26px] font-semibold tabular-nums"
 						style={{ color: accentInk(accent) }}
 					>
 						{money(invoice.totals.total, invoice.currency)}
 					</div>
-					<div className="text-neutral-500">by {date(invoice.dueDate)}</div>
+					<div className="text-neutral-500">
+						{t.by} {date(invoice.dueDate)}
+					</div>
 				</div>
 				<Closing invoice={invoice} draft={draft} branding={branding} />
 			</div>

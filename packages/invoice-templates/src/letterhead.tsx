@@ -1,4 +1,5 @@
-import { addressLines, date } from "./format";
+import { addressLines } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -22,6 +23,7 @@ export function LetterheadTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date } = useInvoiceLocale();
 	const { issuer } = invoice;
 	return (
 		<Sheet branding={branding} stamp={stamp} className="px-16 py-14">
@@ -40,15 +42,19 @@ export function LetterheadTemplate({
 			</header>
 			<div className="mt-6 border-t-[3px] border-double" style={{ borderColor: accent }} />
 			<section className="mt-10 flex items-start justify-between gap-10">
-				<Party label="Addressed to" party={invoice.client} empty={placeholder("Choose a client")} />
+				<Party
+					label={t.addressedTo}
+					party={invoice.client}
+					empty={placeholder("Choose a client")}
+				/>
 				<dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right">
-					<dt className="text-neutral-500">Invoice</dt>
+					<dt className="text-neutral-500">{t.invoice}</dt>
 					<dd className="font-medium">
 						<InvoiceNumber invoice={invoice} draft={draft} />
 					</dd>
-					<dt className="text-neutral-500">Date</dt>
+					<dt className="text-neutral-500">{t.date}</dt>
 					<dd>{date(invoice.issueDate)}</dd>
-					<dt className="text-neutral-500">Payable by</dt>
+					<dt className="text-neutral-500">{t.payableBy}</dt>
 					<dd>{date(invoice.dueDate)}</dd>
 				</dl>
 			</section>
@@ -56,7 +62,7 @@ export function LetterheadTemplate({
 				className="mt-12 text-center text-[13px] font-semibold tracking-[0.35em] uppercase"
 				style={{ color: accentInk(accent) }}
 			>
-				Invoice
+				{t.invoice}
 			</h1>
 			<div className="mt-6">
 				<ItemsTable invoice={invoice} draft={draft} headClassName="border-y border-neutral-400" />

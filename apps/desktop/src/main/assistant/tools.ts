@@ -18,10 +18,10 @@ import { type ToolSet, tool } from "ai";
 import { z } from "zod";
 
 /**
- * What the assistant can do. Every tool goes through the same repositories as the UI, so
- * the model gets the same rules (numbering, totals, locked issued invoices). Reads run on
- * their own; anything that changes data waits for the user's approval (see WRITE_TOOLS), and
- * issuing, sending, payments and deleting aren't tools at all.
+ * What the assistant (and Claude, over MCP) can do. Every tool goes through the same
+ * repositories as the UI, so the model gets the same rules (numbering, totals, locked issued
+ * invoices). Reads run on their own; anything that changes data waits for the user's approval
+ * (see WRITE_TOOLS). Sending, payments and deleting aren't tools: they stay in the app.
  */
 
 const id = z.string().min(1).max(64);
@@ -138,10 +138,37 @@ export const WRITE_TOOLS = [
 	"createClient",
 	"createDraftInvoice",
 	"updateDraftInvoice",
+	"issueInvoice",
 	"addCatalogItem",
 ] as const;
 
-export function createTools(repos: () => Repositories) {
+/** Something a tool changed, so whatever shows it can refresh (see `ToolServices.onChange`). */
+export interface ToolChange {
+	tool: string;
+	/** The invoice it changed or created, if any. */
+	invoiceId: string | null;
+	/** Where it can be seen in the app, e.g. "/invoices/…". */
+	to: string | null;
+	/** One line for the user, e.g. "Created a draft invoice for Acme". */
+	message: string;
+}
+
+/** What the tools need from outside the database. */
+export interface ToolServices {
+	/** Renders an issued invoice and saves the PDF to the export folder. */
+	savePdf?: (repos: Repositories, invoiceId: string) => Promise<{ path: string; fileName: string }>;
+	/** Called after every change, so the app refreshes what's on screen. */
+	onChange?: (change: ToolChange) => void;
+}
+
+export function createTools(repos: () => Repositories, services: ToolServices = {}) {
+	const changed = (change: ToolChange) => {
+		try {
+			services.onChange?.(change);
+		} catch (error) {
+			console.error("Couldn't report a change", error);
+		}
+	};
 	const clientName = (clientId: string | null) => {
 		if (!clientId) return null;
 		try {
@@ -298,6 +325,12 @@ export function createTools(repos: () => Repositories) {
 			}),
 			execute: (input) => {
 				const client = repos().clients.create(input);
+				changed({
+					tool: "createClient",
+					invoiceId: null,
+					to: `/clients/${client.id}`,
+					message: `Added the client ${client.name}`,
+				});
 				return { id: client.id, name: client.name };
 			},
 		}),
@@ -325,9 +358,16 @@ export function createTools(repos: () => Repositories) {
 					notes: notes ?? draft.notes,
 					items: toItems(repos(), items, finalCurrency),
 				});
+				const client = clientName(invoice.clientId);
+				changed({
+					tool: "createDraftInvoice",
+					invoiceId: invoice.id,
+					to: `/invoices/${invoice.id}`,
+					message: `Created a draft invoice${client ? ` for ${client}` : ""}`,
+				});
 				return {
 					invoiceId: invoice.id,
-					client: clientName(invoice.clientId),
+					client,
 					total: money(invoice.total, invoice.currency),
 				};
 			},
@@ -356,7 +396,54 @@ export function createTools(repos: () => Repositories) {
 					notes: notes ?? current.notes,
 					...(items ? { items: toItems(repos(), items, finalCurrency) } : {}),
 				});
+				changed({
+					tool: "updateDraftInvoice",
+					invoiceId: invoice.id,
+					to: `/invoices/${invoice.id}`,
+					message: "Updated a draft invoice",
+				});
 				return { invoiceId: invoice.id, total: money(invoice.total, invoice.currency) };
+			},
+		}),
+
+		issueInvoice: tool({
+			description:
+				"Issue a draft: it gets the next invoice number and is locked (no more edits; corrections need voiding in the app). Only when the user asked to issue it. The user approves first.",
+			inputSchema: z.object({ id: id.describe("Draft invoice id") }),
+			execute: ({ id: invoiceId }) => {
+				const invoice = repos().invoices.issue(invoiceId);
+				changed({
+					tool: "issueInvoice",
+					invoiceId: invoice.id,
+					to: `/invoices/${invoice.id}`,
+					message: `Issued ${invoice.number}`,
+				});
+				return {
+					invoiceId: invoice.id,
+					number: invoice.number,
+					client: clientName(invoice.clientId),
+					total: money(invoice.total, invoice.currency),
+					dueDate: invoice.dueDate,
+				};
+			},
+		}),
+
+		saveInvoicePdf: tool({
+			description:
+				"Save an issued invoice as a PDF in the user's export folder (Downloads unless they changed it). Returns where it was saved.",
+			inputSchema: z.object({ id: id.describe("Issued invoice id") }),
+			execute: async ({ id: invoiceId }) => {
+				if (!services.savePdf) {
+					throw new DomainError("INVALID_STATE", "Saving PDFs isn't available here");
+				}
+				const { path, fileName } = await services.savePdf(repos(), invoiceId);
+				changed({
+					tool: "saveInvoicePdf",
+					invoiceId,
+					to: `/invoices/${invoiceId}`,
+					message: `Saved ${fileName}`,
+				});
+				return { invoiceId, fileName, path };
 			},
 		}),
 
@@ -373,6 +460,12 @@ export function createTools(repos: () => Repositories) {
 				const item = repos().catalog.create({
 					...input,
 					unitPrice: toMinor(unitPrice, input.currency),
+				});
+				changed({
+					tool: "addCatalogItem",
+					invoiceId: null,
+					to: "/items",
+					message: `Saved the item “${item.description}”`,
 				});
 				return { id: item.id, description: item.description };
 			},

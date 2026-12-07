@@ -164,7 +164,7 @@ export function ResizeHandle({
 		>
 			<span
 				aria-hidden="true"
-				className="h-full w-px bg-transparent transition-colors delay-100 group-hover/handle:bg-primary/60 group-focus-visible/handle:bg-primary group-data-[dragging]/handle:bg-primary group-data-[dragging]/handle:delay-0"
+				className="h-full w-px bg-transparent transition-colors delay-100 group-hover/handle:bg-foreground/15 group-focus-visible/handle:bg-foreground/30 group-data-[dragging]/handle:bg-foreground/30 group-data-[dragging]/handle:delay-0"
 			/>
 		</div>
 	);

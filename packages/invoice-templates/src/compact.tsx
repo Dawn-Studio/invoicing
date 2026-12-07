@@ -1,4 +1,4 @@
-import { date } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -23,6 +23,7 @@ export function CompactTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="px-12 py-10 text-[12px] leading-[1.45]">
 			<header
@@ -37,7 +38,7 @@ export function CompactTemplate({
 				/>
 				<div className="flex items-baseline gap-3">
 					<span className="text-[16px] font-semibold" style={{ color: accentInk(accent) }}>
-						Invoice
+						{t.invoice}
 					</span>
 					<span className="font-mono text-neutral-500">
 						<InvoiceNumber invoice={invoice} draft={draft} />
@@ -45,10 +46,10 @@ export function CompactTemplate({
 				</div>
 			</header>
 			<section className="mt-5 grid grid-cols-[1.2fr_1.2fr_0.8fr_0.8fr] gap-5">
-				<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
-				<Party label="From" party={invoice.issuer} />
-				<Fact label="Issued">{date(invoice.issueDate)}</Fact>
-				<Fact label="Due">{date(invoice.dueDate)}</Fact>
+				<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
+				<Party label={t.from} party={invoice.issuer} />
+				<Fact label={t.issued}>{date(invoice.issueDate)}</Fact>
+				<Fact label={t.due}>{date(invoice.dueDate)}</Fact>
 			</section>
 			<div className="mt-6">
 				<ItemsTable

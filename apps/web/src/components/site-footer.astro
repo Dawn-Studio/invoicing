@@ -7,10 +7,22 @@ const columns = [
 	{
 		title: "Product",
 		links: [
-			{ href: "/#features", label: "Features" },
+			{ href: "/#product", label: "Product" },
+			{ href: "/#ai", label: "AI assistant" },
 			{ href: "/#tour", label: "Tour" },
 			{ href: "/download", label: "Download" },
 			{ href: "/changelog", label: "Changelog" },
+		],
+	},
+	{
+		title: "Integrations",
+		links: [
+			{ href: "/integrations/gmail", label: "Gmail" },
+			{ href: "/integrations/slack", label: "Slack" },
+			{ href: "/integrations/stripe", label: "Stripe" },
+			{ href: "/integrations/chatgpt", label: "ChatGPT" },
+			{ href: "/integrations/claude", label: "Claude (MCP)" },
+			{ href: "/integrations", label: "All integrations" },
 		],
 	},
 	{
@@ -24,9 +36,9 @@ const columns = [
 ];
 ---
 
-<footer class="border-t">
-	<div class="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]">
-		<div class="flex max-w-xs flex-col gap-4">
+<footer>
+	<div class="mx-auto grid max-w-page gap-10 px-5 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] sm:px-10 lg:px-14 lg:py-20">
+		<div class="flex max-w-xs flex-col gap-4 sm:col-span-3 lg:col-span-1">
 			<Logo />
 			<p class="text-sm text-muted-foreground">
 				Local-first invoicing for freelancers and small studios. Made by {SITE.by}.
@@ -54,8 +66,10 @@ const columns = [
 			))
 		}
 	</div>
-	<div class="mx-auto flex max-w-6xl items-center justify-between px-5 pb-10 text-xs text-muted-foreground">
+	<div class="border-t">
+	<div class="mx-auto flex max-w-page items-center justify-between px-5 py-5 font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground uppercase sm:px-10">
 		<span>© {year} {SITE.by}</span>
 		<a href="#content" class="hover:text-foreground">Back to top ↑</a>
+	</div>
 	</div>
 </footer>

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { date } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -37,6 +37,7 @@ export function EditorialTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="gap-8 px-14 py-14">
 			<header
@@ -50,20 +51,22 @@ export function EditorialTemplate({
 				/>
 				<div className="text-right text-neutral-500">
 					<div>{date(invoice.issueDate)}</div>
-					<div>Due {date(invoice.dueDate)}</div>
+					<div>
+						{t.due} {date(invoice.dueDate)}
+					</div>
 				</div>
 			</header>
 			<h1 className="text-[56px] leading-none font-extralight tracking-[-0.04em]">
-				<span className="text-neutral-300">No.</span>{" "}
+				<span className="text-neutral-300">{t.numberSign}</span>{" "}
 				<InvoiceNumber invoice={invoice} draft={draft} />
 			</h1>
-			<Row label="Parties" accent={accent}>
+			<Row label={t.parties} accent={accent}>
 				<div className="grid grid-cols-2 gap-8">
-					<Party label="Billed to" party={invoice.client} empty={placeholder("Choose a client")} />
-					<Party label="From" party={invoice.issuer} />
+					<Party label={t.billedTo} party={invoice.client} empty={placeholder("Choose a client")} />
+					<Party label={t.from} party={invoice.issuer} />
 				</div>
 			</Row>
-			<Row label="Work" accent={accent}>
+			<Row label={t.work} accent={accent}>
 				<ItemsTable invoice={invoice} draft={draft} headClassName="border-b border-neutral-200" />
 				<div className="mt-5 flex justify-end">
 					<Totals invoice={invoice} accent={accent} />

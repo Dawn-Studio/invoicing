@@ -1,4 +1,4 @@
-import { date, money } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -24,6 +24,7 @@ export function StatementTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date, money } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="px-14 py-12">
 			<header
@@ -36,11 +37,13 @@ export function StatementTemplate({
 					className="max-h-12 max-w-[200px]"
 				/>
 				<div className="text-right text-neutral-500">
-					Invoice{" "}
+					{t.invoice}{" "}
 					<span className="font-medium text-neutral-900">
 						<InvoiceNumber invoice={invoice} draft={draft} />
 					</span>
-					<div>Issued {date(invoice.issueDate)}</div>
+					<div>
+						{t.issued} {date(invoice.issueDate)}
+					</div>
 				</div>
 			</header>
 			<section
@@ -48,7 +51,7 @@ export function StatementTemplate({
 				style={{ borderColor: tint(accent, 0.35) }}
 			>
 				<div className="px-7 py-6" style={{ backgroundColor: tint(accent, 0.08) }}>
-					<div className="text-neutral-600">Please pay</div>
+					<div className="text-neutral-600">{t.pleasePay}</div>
 					<div
 						className="mt-1 text-[40px] leading-none font-semibold tracking-tight tabular-nums"
 						style={{ color: accentInk(accent) }}
@@ -56,19 +59,19 @@ export function StatementTemplate({
 						{money(invoice.totals.total, invoice.currency)}
 					</div>
 					<div className="mt-3 text-[15px]">
-						by <span className="font-semibold">{date(invoice.dueDate)}</span>
+						{t.by} <span className="font-semibold">{date(invoice.dueDate)}</span>
 					</div>
 				</div>
 				<div className="px-7 py-6">
 					<div className="mb-2 text-[11px] font-medium tracking-wider text-neutral-500 uppercase">
-						To
+						{t.toAccount}
 					</div>
 					<PaymentDetails invoice={invoice} draft={draft} />
 				</div>
 			</section>
 			<section className="mt-10 grid grid-cols-2 gap-10">
-				<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
-				<Party label="From" party={invoice.issuer} />
+				<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
+				<Party label={t.from} party={invoice.issuer} />
 			</section>
 			<div className="mt-10">
 				<ItemsTable invoice={invoice} draft={draft} />

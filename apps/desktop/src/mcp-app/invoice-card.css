@@ -1,0 +1,285 @@
+/*
+ * The invoice card in Claude. Neutrals, fonts and radii come from the host's style variables
+ * (with Invoicing's own greys as fallbacks); the violet accent is Invoicing's.
+ */
+:root {
+	color-scheme: light dark;
+	--accent: #6e56cf;
+	--accent-text: #ffffff;
+	--bg: var(--color-background-primary, #ffffff);
+	--bg-subtle: var(--color-background-secondary, #f3f4f6);
+	--fg: var(--color-text-primary, #1c1d1f);
+	--fg-muted: var(--color-text-secondary, #646c7a);
+	--line: var(--color-border-primary, #e6e8ec);
+	--danger: var(--color-text-danger, #d93036);
+	--success: var(--color-text-success, #18794e);
+	--radius: var(--border-radius-lg, 12px);
+	--radius-sm: var(--border-radius-md, 8px);
+}
+
+[data-theme="dark"] {
+	--accent: #7c66e8;
+	--bg: var(--color-background-primary, #18191b);
+	--bg-subtle: var(--color-background-secondary, #202124);
+	--fg: var(--color-text-primary, #edeff3);
+	--fg-muted: var(--color-text-secondary, #9aa1ad);
+	--line: var(--color-border-primary, #2c2e33);
+	--danger: var(--color-text-danger, #ff6369);
+	--success: var(--color-text-success, #3dd68c);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--accent: #7c66e8;
+		--bg: var(--color-background-primary, #18191b);
+		--bg-subtle: var(--color-background-secondary, #202124);
+		--fg: var(--color-text-primary, #edeff3);
+		--fg-muted: var(--color-text-secondary, #9aa1ad);
+		--line: var(--color-border-primary, #2c2e33);
+		--danger: var(--color-text-danger, #ff6369);
+		--success: var(--color-text-success, #3dd68c);
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	background: transparent;
+	color: var(--fg);
+	font-family: var(--font-sans, "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif);
+	font-size: var(--font-text-sm-size, 14px);
+	line-height: var(--font-text-sm-line-height, 1.45);
+	-webkit-font-smoothing: antialiased;
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 16px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+
+.loading {
+	min-height: 120px;
+	justify-content: center;
+	align-items: center;
+}
+
+.header,
+.title,
+.amount-row,
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.header {
+	justify-content: space-between;
+}
+
+.number {
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+.muted {
+	color: var(--fg-muted);
+}
+
+.small {
+	font-size: var(--font-text-xs-size, 12px);
+}
+
+.badge {
+	padding: 1px 8px;
+	border-radius: var(--border-radius-full, 999px);
+	background: var(--bg-subtle);
+	color: var(--fg-muted);
+	font-size: var(--font-text-xs-size, 12px);
+	font-weight: var(--font-weight-medium, 500);
+}
+
+.badge.issued {
+	color: var(--accent);
+}
+
+.badge.paid {
+	color: var(--success);
+}
+
+.badge.overdue {
+	color: var(--danger);
+}
+
+.amount-row {
+	justify-content: space-between;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.amount {
+	font-size: var(--font-heading-lg-size, 24px);
+	line-height: 1.2;
+	font-weight: var(--font-weight-semibold, 600);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.01em;
+}
+
+.dates {
+	display: grid;
+	grid-template-columns: auto auto;
+	gap: 2px 12px;
+	margin: 0;
+	font-size: var(--font-text-xs-size, 12px);
+}
+
+.dates dt {
+	color: var(--fg-muted);
+}
+
+.dates dd {
+	margin: 0;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.danger {
+	color: var(--danger);
+}
+
+.lines {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--font-text-sm-size, 13px);
+}
+
+.lines td {
+	padding: 6px 0;
+	border-top: 1px solid var(--line);
+	vertical-align: top;
+}
+
+.lines td + td {
+	padding-left: 12px;
+}
+
+.lines .desc {
+	width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.lines .qty,
+.lines .num {
+	white-space: nowrap;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.lines .total td {
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+.empty {
+	padding: 8px 0;
+	border-top: 1px solid var(--line);
+}
+
+.note {
+	padding: 8px 10px;
+	border-radius: var(--radius-sm);
+	background: var(--bg-subtle);
+	font-size: var(--font-text-xs-size, 12px);
+	overflow-wrap: anywhere;
+}
+
+.note.error {
+	color: var(--danger);
+}
+
+.actions {
+	flex-wrap: wrap;
+}
+
+.button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--bg);
+	color: var(--fg);
+	font: inherit;
+	font-weight: var(--font-weight-medium, 500);
+	cursor: pointer;
+	transition:
+		background 120ms cubic-bezier(0.2, 0, 0, 1),
+		transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.button:hover:not(:disabled) {
+	background: var(--bg-subtle);
+}
+
+.button:active:not(:disabled) {
+	transform: scale(0.98);
+}
+
+.button.primary {
+	border-color: transparent;
+	background: var(--accent);
+	color: var(--accent-text);
+}
+
+.button.primary:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--accent) 88%, black);
+}
+
+.button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+.button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.icon {
+	display: inline-flex;
+	width: 15px;
+	height: 15px;
+}
+
+.icon svg {
+	width: 100%;
+	height: 100%;
+}
+
+.spin {
+	animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spin {
+		animation-duration: 2s;
+	}
+	.button {
+		transition: none;
+	}
+}

@@ -9,7 +9,7 @@ import {
 import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { describeError } from "./errors";
-import { createTools, describeRecord } from "./tools";
+import { createTools, describeRecord, type ToolChange } from "./tools";
 
 const migrationsFolder = fileURLToPath(
 	new URL("../../../../../packages/db/migrations", import.meta.url),
@@ -18,6 +18,7 @@ const migrationsFolder = fileURLToPath(
 let database: OpenedDatabase;
 let repos: Repositories;
 let tools: ReturnType<typeof createTools>;
+let changes: ToolChange[];
 
 /** Runs a tool the way the AI SDK would after the model calls it. */
 const run = <N extends keyof typeof tools>(name: N, input: unknown) =>
@@ -30,7 +31,11 @@ beforeEach(() => {
 	database = openDatabase({ file: ":memory:", migrationsFolder });
 	repos = createRepositories(database.db, { today: () => "2026-11-20" });
 	repos.profile.save({ name: "Dawn Studio", defaultCurrency: "EUR", paymentTermsDays: 14 });
-	tools = createTools(() => repos);
+	changes = [];
+	tools = createTools(() => repos, {
+		onChange: (change) => changes.push(change),
+		savePdf: async (_repos, id) => ({ path: `/tmp/${id}.pdf`, fileName: `${id}.pdf` }),
+	});
 });
 
 afterEach(() => database.close());
@@ -83,6 +88,28 @@ describe("assistant tools", () => {
 		expect(() => run("updateDraftInvoice", { id: draft.id, notes: "Changed" })).toThrow(
 			/Only drafts/,
 		);
+	});
+
+	it("issues a draft and saves its PDF, reporting each change so the app refreshes", async () => {
+		const client = repos.clients.create({ name: "Acme" });
+		const draft = run("createDraftInvoice", {
+			clientId: client.id,
+			items: [{ description: "A", quantity: "1", unitPrice: "100" }],
+		}) as { invoiceId: string };
+		const issued = run("issueInvoice", { id: draft.invoiceId }) as { number: string };
+		expect(issued.number).toBe(repos.invoices.get(draft.invoiceId).number);
+		expect(repos.invoices.get(draft.invoiceId).status).toBe("issued");
+		await expect(run("saveInvoicePdf", { id: draft.invoiceId })).resolves.toMatchObject({
+			fileName: `${draft.invoiceId}.pdf`,
+		});
+		expect(changes.map(({ tool, invoiceId }) => [tool, invoiceId])).toEqual([
+			["createDraftInvoice", draft.invoiceId],
+			["issueInvoice", draft.invoiceId],
+			["saveInvoicePdf", draft.invoiceId],
+		]);
+		expect(changes[1]?.message).toBe(`Issued ${issued.number}`);
+		// Issued invoices stay locked.
+		expect(() => run("issueInvoice", { id: draft.invoiceId })).toThrow();
 	});
 
 	it("rejects amounts that aren't plain decimals", () => {

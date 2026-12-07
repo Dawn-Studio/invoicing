@@ -1,4 +1,4 @@
-import { date } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -22,6 +22,7 @@ export function LedgerTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date } = useInvoiceLocale();
 	const cell = "border border-neutral-300 px-3 py-2";
 	return (
 		<Sheet branding={branding} stamp={stamp} className="px-14 py-12">
@@ -38,39 +39,41 @@ export function LedgerTemplate({
 					className="text-[22px] font-semibold tracking-tight uppercase"
 					style={{ color: accentInk(accent) }}
 				>
-					Invoice
+					{t.invoice}
 				</div>
 			</header>
 			<table className="mt-8 w-full border-collapse text-[12px]">
 				<tbody>
 					<tr>
 						<th className={`${cell} w-[18%] bg-neutral-100 text-left font-medium text-neutral-600`}>
-							Invoice no.
+							{t.invoiceNumber}
 						</th>
 						<td className={`${cell} font-mono`}>
 							<InvoiceNumber invoice={invoice} draft={draft} />
 						</td>
 						<th className={`${cell} w-[18%] bg-neutral-100 text-left font-medium text-neutral-600`}>
-							Issued
+							{t.issued}
 						</th>
 						<td className={cell}>{date(invoice.issueDate)}</td>
 					</tr>
 					<tr>
 						<th className={`${cell} bg-neutral-100 text-left font-medium text-neutral-600`}>
-							Currency
+							{t.currency}
 						</th>
 						<td className={`${cell} font-mono`}>{invoice.currency}</td>
-						<th className={`${cell} bg-neutral-100 text-left font-medium text-neutral-600`}>Due</th>
+						<th className={`${cell} bg-neutral-100 text-left font-medium text-neutral-600`}>
+							{t.due}
+						</th>
 						<td className={cell}>{date(invoice.dueDate)}</td>
 					</tr>
 				</tbody>
 			</table>
 			<section className="mt-8 grid grid-cols-2 gap-0">
 				<div className="border border-neutral-300 p-4">
-					<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
+					<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
 				</div>
 				<div className="border border-l-0 border-neutral-300 p-4">
-					<Party label="From" party={invoice.issuer} />
+					<Party label={t.from} party={invoice.issuer} />
 				</div>
 			</section>
 			<div className="mt-8">
