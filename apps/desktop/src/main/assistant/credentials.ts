@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { app, safeStorage } from "electron";
 import { z } from "zod";
+import { secureStore } from "../secure-store";
 
 /**
  * Provider credentials for this computer: the OpenRouter key and the ChatGPT tokens. They
@@ -37,64 +35,21 @@ const credentialsSchema = z.object({
 });
 export type Credentials = z.infer<typeof credentialsSchema>;
 
-const file = () => join(app.getPath("userData"), "assistant-credentials.bin");
-
-let cache: Credentials = {};
-let loading: Promise<void> | null = null;
-let writing: Promise<void> = Promise.resolve();
+const store = secureStore("assistant-credentials.bin", credentialsSchema);
 
 /** Reads and decrypts the stored credentials once; everything else uses the cached copy. */
-export function loadCredentials(): Promise<void> {
-	loading ??= (async () => {
-		let bytes: Buffer;
-		try {
-			bytes = await readFile(file());
-		} catch {
-			return; // Nothing stored yet.
-		}
-		try {
-			const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(bytes);
-			cache = credentialsSchema.parse(JSON.parse(result));
-			if (shouldReEncrypt) await updateCredentials({});
-		} catch (error) {
-			// A keychain change makes old secrets unreadable; the user connects again.
-			console.error("Couldn't read the assistant credentials", error);
-		}
-	})();
-	return loading;
-}
+export const loadCredentials = (): Promise<void> => store.load();
 
 /** The credentials as loaded (call `loadCredentials` first). */
-export const readCredentials = (): Credentials => cache;
+export const readCredentials = (): Credentials => store.read();
 
 /** Saves a change; undefined values remove that entry. Writes happen one at a time. */
-export function updateCredentials(patch: Partial<Credentials>): Promise<void> {
-	const next: Credentials = { ...cache, ...patch };
-	for (const key of Object.keys(patch) as (keyof Credentials)[]) {
-		if (patch[key] === undefined) delete next[key];
-	}
-	cache = next;
-	writing = writing
-		.catch(() => {})
-		.then(async () => {
-			if (!(await safeStorage.isAsyncEncryptionAvailable())) {
-				throw new Error("This computer can't store secrets safely (no keychain available)");
-			}
-			const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(next));
-			await mkdir(dirname(file()), { recursive: true });
-			const partial = `${file()}.partial`;
-			await writeFile(partial, encrypted, { mode: 0o600 });
-			await rename(partial, file());
-			await chmod(file(), 0o600).catch(() => {
-				// Windows: permissions come from the user profile folder.
-			});
-		});
-	return writing;
-}
+export const updateCredentials = (patch: Partial<Credentials>): Promise<void> =>
+	store.update(patch);
 
 /** A stable per-install id, created before the first ChatGPT sign-in and never changed. */
 export async function hostId(): Promise<string> {
-	const existing = cache.hostId;
+	const existing = store.read().hostId;
 	if (existing) return existing;
 	const id = `urn:uuid:${randomUUID()}`;
 	await updateCredentials({ hostId: id });

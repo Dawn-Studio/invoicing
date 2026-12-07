@@ -58,6 +58,7 @@ import { toast } from "sonner";
 import type { AssistantModel, AssistantProvider, Mention } from "../../../../shared/contract";
 import { makerOf, modelLabel, ProviderLogo } from "../../components/provider-logo";
 import {
+	type ComposedMessage,
 	useAssistantModels,
 	useAssistantStatus,
 	useSetAssistantModel,
@@ -66,12 +67,7 @@ import {
 import { useRpcQuery } from "../../lib/queries";
 import { rpc } from "../../lib/rpc";
 
-/** What the composer hands the chat: text, stored attachments and mentioned records. */
-export interface ComposedMessage {
-	text: string;
-	files: FileUIPart[];
-	mentions: Mention[];
-}
+export type { ComposedMessage };
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,application/pdf,.csv,.tsv,.txt,.md,.json";
 const MENTION_ICONS = { client: User, invoice: FileText, item: Package } as const;
@@ -84,8 +80,23 @@ interface ComposerProps {
 	/** Text to put in the box (e.g. a suggestion), consumed once. */
 	draft: string | null;
 	onDraftUsed: () => void;
+	/**
+	 * "pill": one quiet line until something's in it, then the full box with its tools.
+	 * Tells the caller which through `onExpandedChange`, so it can reshape around it.
+	 */
+	variant?: "panel" | "pill";
+	/** Pill only: grow even while empty (it has focus). */
+	open?: boolean;
+	onExpandedChange?: (expanded: boolean) => void;
+	/** Pill only: at the end of the line while it's empty. */
+	trailing?: React.ReactNode;
+	placeholder?: React.ReactNode;
+	autoFocus?: boolean;
 	className?: string;
 	textareaClassName?: string;
+	/** Pill only, added while it rests as one line, and once it has grown. */
+	collapsedTextareaClassName?: string;
+	expandedTextareaClassName?: string;
 }
 
 /** Stores a picked file in main and points the message at it instead of carrying its bytes. */
@@ -100,9 +111,30 @@ async function store(file: FileUIPart): Promise<FileUIPart> {
 }
 
 export function Composer(props: ComposerProps) {
+	return (
+		<PromptInputProvider>
+			<ComposerBox {...props} />
+		</PromptInputProvider>
+	);
+}
+
+function ComposerBox(props: ComposerProps) {
 	const [mentions, setMentions] = useState<Mention[]>([]);
 	const [picking, setPicking] = useState(false);
+	const { textInput } = usePromptInputController();
+	const attachments = usePromptInputAttachments();
 	const busy = props.status === "submitted" || props.status === "streaming";
+	const pill = props.variant === "pill";
+	const expanded =
+		!pill ||
+		props.open ||
+		textInput.value.length > 0 ||
+		attachments.files.length > 0 ||
+		mentions.length > 0 ||
+		picking;
+
+	const { onExpandedChange } = props;
+	useEffect(() => onExpandedChange?.(expanded), [expanded, onExpandedChange]);
 
 	const submit = async ({ text, files }: PromptInputMessage) => {
 		if (busy || props.disabled) throw new Error("busy");
@@ -114,60 +146,89 @@ export function Composer(props: ComposerProps) {
 			toast.error(error instanceof Error ? error.message : "Couldn't attach that file");
 			throw error;
 		}
-		await props.onSend({ text: text.trim(), files: stored, mentions });
+		// Not awaited: sending resolves only once the whole reply has streamed in, and the box
+		// should clear as soon as the message is on its way. Failures show in the conversation.
+		void props.onSend({ text: text.trim(), files: stored, mentions });
 		setMentions([]);
 	};
 
 	return (
-		<PromptInputProvider>
-			{/* A container, so the toolbar can drop labels when the box is narrow (side panel). */}
-			<div className="@container">
-				<MentionPicker
-					open={picking}
-					onOpenChange={setPicking}
-					onPick={(mention) =>
-						setMentions((list) =>
-							list.some((m) => m.type === mention.type && m.id === mention.id)
-								? list
-								: [...list, mention],
-						)
-					}
+		// A container, so the toolbar can drop labels when the box is narrow (side panel).
+		<div className="@container">
+			<MentionPicker
+				open={picking}
+				onOpenChange={setPicking}
+				onPick={(mention) =>
+					setMentions((list) =>
+						list.some((m) => m.type === mention.type && m.id === mention.id)
+							? list
+							: [...list, mention],
+					)
+				}
+			>
+				<PromptInput
+					accept={ACCEPT}
+					multiple
+					maxFiles={10}
+					maxFileSize={20 * 1024 * 1024}
+					onError={(error) => toast.error(error.message)}
+					onSubmit={submit}
+					className={cn("composer-seamless", props.className ?? "rounded-xl bg-muted/60")}
 				>
-					<PromptInput
-						accept={ACCEPT}
-						multiple
-						maxFiles={10}
-						maxFileSize={20 * 1024 * 1024}
-						onError={(error) => toast.error(error.message)}
-						onSubmit={submit}
-						className={props.className ?? "rounded-xl bg-background shadow-xs"}
-					>
-						<PromptInputHeader className="p-0">
-							<PromptInputAttachments className="px-2.5 pt-2.5 pb-0">
-								{(file) => <PromptInputAttachment data={file} />}
-							</PromptInputAttachments>
-							{mentions.length > 0 ? (
-								<div className="flex w-full flex-wrap gap-1.5 px-2.5 pt-2.5">
-									{mentions.map((mention) => (
-										<MentionChip
-											key={`${mention.type}-${mention.id}`}
-											mention={mention}
-											onRemove={() => setMentions((list) => list.filter((m) => m !== mention))}
-										/>
-									))}
-								</div>
-							) : null}
-						</PromptInputHeader>
-						<PromptInputBody>
+					<PromptInputHeader className="p-0">
+						<PromptInputAttachments className="px-2.5 pt-2.5 pb-0">
+							{(file) => <PromptInputAttachment data={file} />}
+						</PromptInputAttachments>
+						{mentions.length > 0 ? (
+							<div className="flex w-full flex-wrap gap-1.5 px-2.5 pt-2.5">
+								{mentions.map((mention) => (
+									<MentionChip
+										key={`${mention.type}-${mention.id}`}
+										mention={mention}
+										onRemove={() => setMentions((list) => list.filter((m) => m !== mention))}
+									/>
+								))}
+							</div>
+						) : null}
+					</PromptInputHeader>
+					<PromptInputBody>
+						{pill ? (
+							// The same textarea at rest and grown, so focus and typing carry straight on.
+							<div className="relative flex w-full">
+								<Textarea
+									className={cn(
+										props.textareaClassName,
+										expanded ? props.expandedTextareaClassName : props.collapsedTextareaClassName,
+									)}
+									disabled={props.disabled}
+									draft={props.draft}
+									onDraftUsed={props.onDraftUsed}
+									onMention={() => setPicking(true)}
+									autoFocus={props.autoFocus ?? false}
+									placeholder={props.placeholder}
+									single={!expanded}
+								/>
+							</div>
+						) : (
 							<Textarea
 								className={props.textareaClassName}
 								disabled={props.disabled}
 								draft={props.draft}
 								onDraftUsed={props.onDraftUsed}
 								onMention={() => setPicking(true)}
+								autoFocus={props.autoFocus ?? true}
+								placeholder={props.placeholder}
 							/>
-						</PromptInputBody>
-						<PromptInputFooter className="px-1.5 pb-1.5">
+						)}
+					</PromptInputBody>
+					{pill && !expanded ? (
+						props.trailing ? (
+							<div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center">
+								{props.trailing}
+							</div>
+						) : null
+					) : (
+						<PromptInputFooter className={cn("px-1.5 pb-1.5", pill && "composer-tools-in")}>
 							<PromptInputTools className="min-w-0">
 								<AttachButton />
 								<PromptInputButton
@@ -191,12 +252,14 @@ export function Composer(props: ComposerProps) {
 								<PromptInputSubmit status={props.status} disabled={props.disabled} />
 							)}
 						</PromptInputFooter>
-					</PromptInput>
-				</MentionPicker>
-			</div>
-		</PromptInputProvider>
+					)}
+				</PromptInput>
+			</MentionPicker>
+		</div>
 	);
 }
+
+const PLACEHOLDER = "Describe an invoice, ask about clients, or drop a timesheet… (@ to mention)";
 
 function Textarea({
 	className,
@@ -204,12 +267,20 @@ function Textarea({
 	draft,
 	onDraftUsed,
 	onMention,
+	autoFocus,
+	placeholder,
+	single,
 }: {
 	className?: string;
 	disabled?: boolean;
 	draft: string | null;
 	onDraftUsed: () => void;
 	onMention: () => void;
+	autoFocus: boolean;
+	/** Text, or something richer drawn over the empty box (the pill's rotating hints). */
+	placeholder?: React.ReactNode;
+	/** One line, no wrapping room: the pill at rest. */
+	single?: boolean;
 }) {
 	const { textInput } = usePromptInputController();
 	const ref = useRef<HTMLTextAreaElement>(null);
@@ -221,23 +292,36 @@ function Textarea({
 		ref.current?.focus();
 	}, [draft, onDraftUsed, textInput]);
 
+	const custom = placeholder !== undefined && typeof placeholder !== "string";
 	return (
-		<PromptInputTextarea
-			ref={ref}
-			autoFocus
-			disabled={disabled}
-			placeholder="Describe an invoice, ask about clients, or drop a timesheet… (@ to mention)"
-			className={cn("max-h-60 min-h-12 text-[0.9375rem] select-text", className)}
-			onKeyDown={(event) => {
-				// "@" at the start of a word opens the picker instead of typing it.
-				if (event.key !== "@") return;
-				const { selectionStart, value } = event.currentTarget;
-				if (selectionStart === 0 || /\s/.test(value[selectionStart - 1] ?? "")) {
-					event.preventDefault();
-					onMention();
-				}
-			}}
-		/>
+		<>
+			<PromptInputTextarea
+				ref={ref}
+				autoFocus={autoFocus}
+				disabled={disabled}
+				aria-label="Message the assistant"
+				placeholder={custom ? "" : ((placeholder as string | undefined) ?? PLACEHOLDER)}
+				className={cn(
+					"max-h-60 text-[0.9375rem] select-text",
+					single ? "min-h-0" : "min-h-12",
+					className,
+				)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape" && !event.currentTarget.value) {
+						event.currentTarget.blur();
+						return;
+					}
+					// "@" at the start of a word opens the picker instead of typing it.
+					if (event.key !== "@") return;
+					const { selectionStart, value } = event.currentTarget;
+					if (selectionStart === 0 || /\s/.test(value[selectionStart - 1] ?? "")) {
+						event.preventDefault();
+						onMention();
+					}
+				}}
+			/>
+			{custom && !textInput.value ? placeholder : null}
+		</>
 	);
 }
 

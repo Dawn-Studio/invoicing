@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DomainError, type ProfileInput } from "@dawnstudio/core";
+import { createConverter, DomainError, type ProfileInput } from "@dawnstudio/core";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type OpenedDatabase, openDatabase } from "./database";
@@ -614,24 +614,41 @@ describe("reports", () => {
 		issueFor(globex.id, "2026-11-12", "2026-12-12", null);
 		repos.invoices.createDraft({ clientId: acme.id });
 
-		const usd = repos.reports.dashboard({ fallback: "EUR" });
-		expect(usd.currencies).toEqual(["USD", "EUR"]);
-		expect(usd).toMatchObject({
+		const dashboard = repos.reports.dashboard({ fallback: "EUR" });
+		expect(dashboard.currencies).toEqual(["USD", "EUR"]);
+		// Kept apart per currency, the most used first; never added up.
+		expect(dashboard).toMatchObject({
 			currency: "USD",
-			outstanding: { amount: 62_000 + 98_000, count: 2 },
-			overdue: { amount: 62_000, count: 1 },
-			receivedThisMonth: 20_000,
-			receivedThisYear: 118_000,
+			outstanding: {
+				amounts: [
+					{ currency: "USD", amount: 62_000 + 98_000 },
+					{ currency: "EUR", amount: 82_000 },
+				],
+				count: 3,
+			},
+			overdue: { amounts: [{ currency: "USD", amount: 62_000 }], count: 1 },
+			receivedThisMonth: { amounts: [{ currency: "USD", amount: 20_000 }], count: 1 },
+			receivedLastMonth: { amounts: [{ currency: "USD", amount: 98_000 }], count: 1 },
+			receivedThisYear: { amounts: [{ currency: "USD", amount: 118_000 }], count: 2 },
+			invoicedThisYear: {
+				amounts: [
+					{ currency: "USD", amount: 98_000 + 82_000 + 98_000 },
+					{ currency: "EUR", amount: 82_000 },
+				],
+				count: 4,
+			},
 			draftCount: 1,
 		});
-		expect(usd.overdueInvoices.map((i) => i.id)).toEqual([overdue.id]);
-		expect(usd.months).toHaveLength(12);
-		expect(usd.months.at(-1)).toEqual({ month: "2026-11", invoiced: 98_000, received: 20_000 });
-		expect(usd.months.at(-3)).toEqual({ month: "2026-09", invoiced: 98_000, received: 0 });
-
-		expect(repos.reports.dashboard({ currency: "EUR", fallback: "USD" }).outstanding).toEqual({
-			amount: 82_000,
-			count: 1,
+		expect(dashboard.overdueInvoices.map((i) => i.id)).toEqual([overdue.id]);
+		expect(dashboard.months.map((m) => m.currency)).toEqual(["USD", "EUR"]);
+		const usdMonths = dashboard.months[0]?.months ?? [];
+		expect(usdMonths).toHaveLength(12);
+		expect(usdMonths.at(-1)).toEqual({ month: "2026-11", invoiced: 98_000, received: 20_000 });
+		expect(usdMonths.at(-3)).toEqual({ month: "2026-09", invoiced: 98_000, received: 0 });
+		expect(dashboard.months[1]?.months.at(-1)).toEqual({
+			month: "2026-11",
+			invoiced: 82_000,
+			received: 0,
 		});
 
 		const q4 = repos.reports.period({ fallback: "EUR", from: "2026-10-01", to: "2026-12-31" });
@@ -669,6 +686,151 @@ describe("reports", () => {
 	});
 });
 
+describe("dashboard today", () => {
+	it("lists what's due this week, today's payments, recent drafts and activity", () => {
+		repos.profile.save(profileInput);
+		const acme = repos.clients.create({ name: "Acme", currency: "USD" });
+		const issue = (dueDate: string, unitPrice: number) => {
+			const draft = repos.invoices.createDraft({ clientId: acme.id });
+			repos.invoices.updateDraft(draft.id, {
+				...draft,
+				issueDate: "2026-11-01",
+				dueDate,
+				items: [{ description: "Work", quantity: 1_000, unitPrice }],
+			});
+			return repos.invoices.issue(draft.id);
+		};
+		issue("2026-11-10", 1_000); // overdue
+		const today = issue("2026-11-17", 2_000);
+		const friday = issue("2026-11-21", 3_000);
+		const lastDay = issue("2026-11-24", 4_000);
+		issue("2026-11-25", 5_000); // just past the week
+		repos.invoices.recordPayment(friday.id, { amount: 500, date: "2026-11-17" });
+		repos.invoices.recordPayment(today.id, { amount: 100, date: "2026-11-16" });
+		const draft = repos.invoices.createDraft({ clientId: acme.id });
+
+		const report = repos.reports.dashboard({ fallback: "USD" });
+		expect(report.today).toBe("2026-11-17");
+		expect(report.dueSoon.map((i) => i.id)).toEqual([today.id, friday.id, lastDay.id]);
+		expect(report.dueSoonTotal).toEqual({
+			amounts: [{ currency: "USD", amount: 1_900 + 2_500 + 4_000 }],
+			count: 3,
+		});
+		expect(report.receivedToday).toEqual({ amounts: [{ currency: "USD", amount: 500 }], count: 1 });
+		expect(report.drafts.map((i) => i.id)).toEqual([draft.id]);
+		// Newest first; drafts being created isn't news.
+		expect(report.activity.slice(0, 3).map((e) => [e.type, e.number])).toEqual([
+			["payment", today.number],
+			["payment", friday.number],
+			["issued", expect.any(String)],
+		]);
+		expect(report.activity[0]).toMatchObject({ clientName: "Acme", currency: "USD" });
+		expect(report.activity.some((e) => e.type === "created")).toBe(false);
+	});
+});
+
+describe("converted reports", () => {
+	it("adds every currency up in the workspace's, each at the right day's rate", () => {
+		repos.profile.save(profileInput);
+		const acme = repos.clients.create({ name: "Acme", currency: "USD" });
+		const globex = repos.clients.create({ name: "Globex", currency: "EUR" });
+		const issue = (clientId: string, issueDate: string, unitPrice: number) => {
+			const draft = repos.invoices.createDraft({ clientId });
+			repos.invoices.updateDraft(draft.id, {
+				...draft,
+				issueDate,
+				dueDate: "2026-12-31",
+				items: [{ description: "Work", quantity: 1_000, unitPrice }],
+			});
+			return repos.invoices.issue(draft.id);
+		};
+		const usd = issue(acme.id, "2026-11-02", 22_000); // 220.00 USD
+		issue(globex.id, "2026-11-03", 10_000); // 100.00 EUR
+		repos.invoices.recordPayment(usd.id, { amount: 11_000, date: "2026-11-16" });
+
+		// 1 EUR = 1.10 USD until the 16th, then 1.00 USD; reporting in EUR.
+		const conversion = {
+			converter: createConverter(
+				{ base: "EUR", days: { "2026-11-02": { USD: 1.1 }, "2026-11-16": { USD: 1 } } },
+				"EUR",
+			),
+			info: { currency: "EUR", source: "Test", asOf: "2026-11-16" },
+		};
+
+		const dashboard = repos.reports.dashboard({ fallback: "EUR", conversion });
+		expect(dashboard).toMatchObject({
+			currency: "EUR",
+			conversion: conversion.info,
+			// Open balances at today's rate: 110.00 USD = 110.00 EUR, plus 100.00 EUR.
+			outstanding: { amounts: [{ currency: "EUR", amount: 21_000 }], count: 2 },
+			// The payment at its day's rate (the 16th): 110.00 USD = 110.00 EUR.
+			receivedThisMonth: { amounts: [{ currency: "EUR", amount: 11_000 }], count: 1 },
+			// Issued at the 2nd's and 3rd's rate: 220.00 USD = 200.00 EUR, plus 100.00 EUR.
+			invoicedThisYear: { amounts: [{ currency: "EUR", amount: 30_000 }], count: 2 },
+		});
+		expect(dashboard.months.map((m) => m.currency)).toEqual(["EUR"]);
+		expect(dashboard.months[0]?.months.at(-1)).toEqual({
+			month: "2026-11",
+			invoiced: 30_000,
+			received: 11_000,
+		});
+
+		const report = repos.reports.period({
+			fallback: "EUR",
+			from: "2026-11-01",
+			to: "2026-11-30",
+			conversion,
+		});
+		expect(report).toMatchObject({
+			currency: "EUR",
+			conversion: conversion.info,
+			unconverted: [],
+			invoiced: { amount: 30_000, count: 2 },
+			received: { amount: 11_000, count: 1 },
+		});
+		expect(report.clients.map((c) => [c.name, c.invoiced, c.received, c.outstanding])).toEqual([
+			["Acme", 20_000, 11_000, 11_000],
+			["Globex", 10_000, 0, 10_000],
+		]);
+
+		// Asking for one currency shows it as invoiced, unconverted.
+		expect(
+			repos.reports.period({
+				currency: "USD",
+				fallback: "EUR",
+				from: "2026-11-01",
+				to: "2026-11-30",
+				conversion,
+			}),
+		).toMatchObject({ currency: "USD", conversion: null, invoiced: { amount: 22_000 } });
+	});
+
+	it("keeps currencies without a rate apart", () => {
+		repos.profile.save(profileInput);
+		const client = repos.clients.create({ name: "Acme", currency: "XAF" });
+		const draft = repos.invoices.createDraft({ clientId: client.id });
+		repos.invoices.updateDraft(draft.id, {
+			...draft,
+			items: [{ description: "Work", quantity: 1_000, unitPrice: 5_000 }],
+		});
+		repos.invoices.issue(draft.id);
+		const conversion = {
+			converter: createConverter({ base: "EUR", days: { "2026-11-16": { USD: 1 } } }, "EUR"),
+			info: { currency: "EUR", source: "Test", asOf: "2026-11-16" },
+		};
+		expect(repos.reports.dashboard({ fallback: "EUR", conversion }).outstanding.amounts).toEqual([
+			{ currency: "XAF", amount: 5_000 },
+		]);
+		const report = repos.reports.period({
+			fallback: "EUR",
+			from: "2026-01-01",
+			to: "2026-12-31",
+			conversion,
+		});
+		expect(report).toMatchObject({ unconverted: ["XAF"], invoiced: { amount: 0, count: 0 } });
+	});
+});
+
 describe("assistant chats", () => {
 	it("saves, keeps the first title, lists newest first and deletes", () => {
 		repos.assistantChats.save("a", { title: "First", messages: [{ id: "m1" }] });
@@ -687,5 +849,139 @@ describe("assistant chats", () => {
 		expect(repos.assistantChats.find("a")).toBeNull();
 		repos.assistantChats.deleteAll();
 		expect(repos.assistantChats.list()).toEqual([]);
+	});
+});
+
+describe("integrations", () => {
+	const issuedInvoice = () => {
+		repos.profile.save(profileInput);
+		const client = repos.clients.create({ name: "Acme", currency: "EUR" });
+		const draft = repos.invoices.createDraft({ clientId: client.id });
+		repos.invoices.updateDraft(draft.id, {
+			...draft,
+			items: [{ description: "Design", quantity: 1_000, unitPrice: 50_000 }],
+		});
+		return repos.invoices.issue(draft.id);
+	};
+
+	const stripe = () =>
+		repos.integrations.create({
+			provider: "stripe",
+			label: "Dawn Studio",
+			config: {},
+			secretRef: "ref-1",
+			status: "connected",
+		});
+
+	it("stores connections without secrets and tracks their status", () => {
+		const connection = stripe();
+		expect(connection).toMatchObject({
+			provider: "stripe",
+			statusMessage: "",
+			lastCheckedAt: null,
+		});
+		const broken = repos.integrations.setStatus(connection.id, "error", "Key rolled");
+		expect(broken).toMatchObject({ status: "error", statusMessage: "Key rolled" });
+		expect(broken.lastCheckedAt).not.toBeNull();
+		expect(repos.integrations.update(connection.id, { label: "Stripe live" }).label).toBe(
+			"Stripe live",
+		);
+		expect(repos.integrations.list()).toHaveLength(1);
+	});
+
+	it("keeps payment links on the invoice when their connection is removed", () => {
+		const invoice = issuedInvoice();
+		const connection = stripe();
+		const link = repos.paymentLinks.create({
+			invoiceId: invoice.id,
+			connectionId: connection.id,
+			provider: "stripe",
+			externalId: "plink_1",
+			url: "https://buy.stripe.com/1",
+			amount: invoice.total,
+			currency: "EUR",
+		});
+		expect(repos.paymentLinks.activeFor(invoice.id)?.id).toBe(link.id);
+		expect(repos.paymentLinks.active()).toHaveLength(1);
+
+		repos.integrations.delete(connection.id);
+		expect(repos.paymentLinks.get(link.id).connectionId).toBeNull();
+
+		repos.paymentLinks.setStatus(link.id, "inactive");
+		expect(repos.paymentLinks.activeFor(invoice.id)).toBeNull();
+		expect(repos.paymentLinks.forInvoice(invoice.id)).toHaveLength(1);
+	});
+
+	it("records a provider's payment once and marks the invoice paid", () => {
+		const invoice = issuedInvoice();
+		const payment = {
+			amount: invoice.total,
+			date: "2026-11-18",
+			method: "Stripe",
+			reference: "stripe:cs_1",
+		};
+		expect(repos.invoices.recordProviderPayment(invoice.id, payment)).toBe(true);
+		expect(repos.invoices.recordProviderPayment(invoice.id, payment)).toBe(false);
+		expect(repos.invoices.get(invoice.id).status).toBe("paid");
+		expect(repos.invoices.payments(invoice.id)).toEqual([
+			expect.objectContaining({
+				amount: invoice.total,
+				reference: "stripe:cs_1",
+				method: "Stripe",
+			}),
+		]);
+		expect(repos.invoices.events(invoice.id).map((e) => e.type)).toEqual([
+			"created",
+			"issued",
+			"payment",
+			"paid",
+		]);
+	});
+
+	it("caps a provider's payment at the balance and skips closed invoices", () => {
+		const invoice = issuedInvoice();
+		repos.invoices.recordPayment(invoice.id, { amount: 20_000, date: "2026-11-17" });
+		expect(
+			repos.invoices.recordProviderPayment(invoice.id, {
+				amount: invoice.total,
+				date: "2026-01-01",
+				method: "Stripe",
+				reference: "stripe:cs_2",
+			}),
+		).toBe(true);
+		const paid = repos.invoices.get(invoice.id);
+		expect(paid).toMatchObject({ status: "paid", amountPaid: invoice.total });
+		// Dated no earlier than the invoice.
+		expect(repos.invoices.payments(invoice.id)[1]).toMatchObject({
+			amount: invoice.total - 20_000,
+			date: invoice.issueDate,
+		});
+		expect(
+			repos.invoices.recordProviderPayment(invoice.id, {
+				amount: 100,
+				date: "2026-11-20",
+				method: "Stripe",
+				reference: "stripe:cs_3",
+			}),
+		).toBe(false);
+	});
+
+	it("notes payment links and integration sends in the timeline", () => {
+		const invoice = issuedInvoice();
+		repos.invoices.recordPaymentLink(invoice.id, "paymentLinkCreated", {
+			provider: "Stripe",
+			url: "https://buy.stripe.com/1",
+		});
+		repos.invoices.recordSent(invoice.id, { to: "#billing", reminder: false, via: "Slack" });
+		expect(repos.invoices.events(invoice.id).slice(-2)).toEqual([
+			expect.objectContaining({
+				type: "paymentLinkCreated",
+				payload: expect.objectContaining({ provider: "Stripe" }),
+			}),
+			expect.objectContaining({
+				type: "sent",
+				payload: { to: "#billing", reminder: false, via: "Slack" },
+			}),
+		]);
 	});
 });

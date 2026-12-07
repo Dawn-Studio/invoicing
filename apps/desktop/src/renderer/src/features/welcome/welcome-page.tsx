@@ -23,9 +23,20 @@ import { ProfileForm } from "../profile/profile-form";
 import { PaymentAccountForm } from "../settings/payment-account-form";
 import { useWorkspaceActions } from "../workspaces/use-workspace-actions";
 import { WorkspaceAvatar } from "../workspaces/workspace-avatar";
+import { WelcomeTour } from "./welcome-tour";
 
-/** First run: business details, then (optionally) the account clients pay into. */
+/**
+ * First run. With no workspace yet, a short tour of the app that ends by creating one; then
+ * that workspace's business details and (optionally) the account clients pay into.
+ */
 export function WelcomePage() {
+	const { data: workspaces, isPending } = useWorkspaces();
+	if (isPending) return null;
+	if (!workspaces?.activeId) return <WelcomeTour />;
+	return <BusinessSetup />;
+}
+
+function BusinessSetup() {
 	const navigate = useNavigate();
 	const { data: profile, isPending } = useProfile();
 	const { data: workspaces } = useWorkspaces();

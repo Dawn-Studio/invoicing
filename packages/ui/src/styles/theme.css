@@ -1,94 +1,134 @@
 /*
- * Design tokens for the desktop app and the landing page. Invoicing's own look: the lime
- * brand colour (#8FFF4A) on near-black olive neutrals in dark mode and soft warm greys in
- * light mode, hairline borders, rounded (not pill) buttons.
+ * Design tokens for the desktop app and the landing page.
  *
- * --primary is the brand lime; text on it is near-black. On light backgrounds lime is too
- * pale for text and icons, so those use --brand-ink, a deeper green.
+ * After Attio: cool near-neutral greys, white surfaces on a barely-grey canvas, hairline
+ * borders, soft layered shadows. These are the pure monochrome ("mono") values, with a
+ * near-black primary. The app and the landing page default to the violet palette, which keeps
+ * these neutrals and adds a violet accent (palettes.css). Other colour is kept for meaning
+ * only (destructive, success, warning).
+ *
+ * --primary is the strongest ink (buttons, selected states); --brand-ink is "accent text"
+ * (in monochrome simply the foreground).
+ * --panel is the surface of grouped content (cards, lists); --panel-header matches the page.
+ * --sidebar-active is the raised "chip" behind the selected sidebar item.
  * Tailwind v4 `@theme inline` mapping and the base layer live in globals.css.
  *
- * --panel is the surface of grouped content (cards, lists); --panel-header is kept for
- * compatibility and matches the page background.
+ * Scale (light → dark): #ffffff #fafafb #f3f4f6 #edeff3 #e4e7ec #dee2e7 #d3d8df #cad0d9
+ * #b5bdc9 · #a4adba #8f99a8 #6f7988 #505967 #383e47 #2e3238 #232529 #202124 #1c1d1f #101010
  */
 
 :root {
+	--font-ui: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+
 	--background: #ffffff;
-	--foreground: #141710;
+	--foreground: #1c1d1f;
 	--card: #ffffff;
-	--card-foreground: #141710;
+	--card-foreground: #1c1d1f;
 	--popover: #ffffff;
-	--popover-foreground: #141710;
-	--primary: #8fff4a;
-	--primary-foreground: #0d1a04;
-	--secondary: #f2f3ef;
-	--secondary-foreground: #141710;
-	--muted: #f2f3ef;
-	--muted-foreground: #696d63;
-	--accent: #eef0ea;
-	--accent-foreground: #141710;
-	--brand-ink: #3f8f0f;
+	--popover-foreground: #1c1d1f;
+	--primary: #232529;
+	--primary-foreground: #ffffff;
+	--secondary: #f3f4f6;
+	--secondary-foreground: #1c1d1f;
+	--muted: #f3f4f6;
+	--muted-foreground: #646c7a;
+	--accent: #f2f3f5;
+	--accent-foreground: #1c1d1f;
+	--brand-ink: #1c1d1f;
 	--destructive: #e5484d;
-	--success: #2f9e6e;
-	--warning: #d9822b;
-	--border: #e5e7e0;
-	--input: #dcdfd6;
-	--ring: #5bbf1f;
-	--chart-1: #5bbf1f;
-	--chart-2: #8fff4a;
-	--chart-3: #2f9e6e;
-	--chart-4: #d9822b;
-	--chart-5: #9ca3af;
+	--success: #0d9b62;
+	--warning: #b27f00;
+	--border: #e6e8ec;
+	--input: #dee2e7;
+	--ring: #8f99a8;
+	--chart-1: #232529;
+	--chart-2: #8f99a8;
+	--chart-3: #505967;
+	--chart-4: #cad0d9;
+	--chart-5: #b5bdc9;
 	--radius: 0.625rem;
 	--panel: #ffffff;
 	--panel-header: #ffffff;
 	/* Opaque fallback; glass windows tint the system material instead (globals.css). */
-	--sidebar: #f4f5f1;
-	--sidebar-foreground: #3b3f36;
-	--sidebar-primary: #8fff4a;
-	--sidebar-primary-foreground: #0d1a04;
-	--sidebar-accent: rgb(20 23 16 / 0.06);
-	--sidebar-accent-foreground: #141710;
-	--sidebar-border: rgb(20 23 16 / 0.08);
-	--sidebar-ring: #5bbf1f;
-	--glass-tint: rgb(250 251 247 / 0.4);
+	--sidebar: #f7f7f8;
+	--sidebar-foreground: #383e47;
+	--sidebar-primary: #232529;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: rgb(28 29 31 / 0.05);
+	--sidebar-accent-foreground: #1c1d1f;
+	--sidebar-active: #ffffff;
+	--sidebar-border: rgb(28 29 31 / 0.07);
+	--sidebar-ring: #8f99a8;
+	--glass-tint: rgb(247 247 248 / 0.55);
+
+	/* Elevation: hairline-soft, layered shadows in a cool ink. */
+	--shadow-ink: 28 40 64;
+	--elevation-xs: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.06);
+	--elevation-sm:
+		0 1px 2px -1px rgb(var(--shadow-ink) / 0.08), 0 1px 3px 0 rgb(var(--shadow-ink) / 0.05);
+	--elevation-md:
+		0 2px 3px -2px rgb(var(--shadow-ink) / 0.1), 0 4px 6px -2px rgb(var(--shadow-ink) / 0.04),
+		0 10px 30px -4px rgb(var(--shadow-ink) / 0.08);
+	--elevation-lg:
+		0 1px 3px 0 rgb(0 0 0 / 0.02), 0 2px 4px -1px rgb(0 0 0 / 0.03), 0 4px 8px -2px rgb(
+			0 0 0 / 0.04
+		),
+		0 8px 16px -4px rgb(0 0 0 / 0.05), 0 16px 32px -8px rgb(0 0 0 / 0.07),
+		0 32px 64px -16px rgb(0 0 0 / 0.08);
 }
 
 .dark {
-	--background: #0e100c;
-	--foreground: #eef1ea;
-	--card: #141712;
-	--card-foreground: #eef1ea;
-	--popover: #181b15;
-	--popover-foreground: #eef1ea;
-	--primary: #8fff4a;
-	--primary-foreground: #0d1a04;
-	--secondary: #1c1f19;
-	--secondary-foreground: #eef1ea;
-	--muted: #1c1f19;
-	--muted-foreground: #8c9285;
+	--background: #131416;
+	--foreground: #edeff3;
+	--card: #18191b;
+	--card-foreground: #edeff3;
+	--popover: #1c1d20;
+	--popover-foreground: #edeff3;
+	--primary: #f3f4f6;
+	--primary-foreground: #18191b;
+	--secondary: #212226;
+	--secondary-foreground: #edeff3;
+	--muted: #212226;
+	--muted-foreground: #8f99a8;
 	--accent: rgb(255 255 255 / 0.06);
-	--accent-foreground: #eef1ea;
-	--brand-ink: #8fff4a;
-	--destructive: #eb5757;
-	--success: #4cb782;
-	--warning: #f2994a;
+	--accent-foreground: #edeff3;
+	--brand-ink: #edeff3;
+	--destructive: #f2555a;
+	--success: #2bc488;
+	--warning: #f5b900;
 	--border: rgb(255 255 255 / 0.08);
 	--input: rgb(255 255 255 / 0.1);
-	--ring: #8fff4a;
-	--chart-1: #8fff4a;
-	--chart-2: #5bbf1f;
-	--chart-3: #4cb782;
-	--chart-4: #f2994a;
-	--chart-5: #6b7280;
-	--panel: #131611;
-	--panel-header: #0e100c;
-	--sidebar: #090b08;
-	--sidebar-foreground: #c8ccc2;
-	--sidebar-primary: #8fff4a;
-	--sidebar-primary-foreground: #0d1a04;
-	--sidebar-accent: rgb(255 255 255 / 0.07);
-	--sidebar-accent-foreground: #f3f6ef;
-	--sidebar-border: rgb(255 255 255 / 0.07);
-	--sidebar-ring: #8fff4a;
-	--glass-tint: rgb(9 11 8 / 0.5);
+	--ring: #6f7988;
+	--chart-1: #edeff3;
+	--chart-2: #6f7988;
+	--chart-3: #a4adba;
+	--chart-4: #383e47;
+	--chart-5: #505967;
+	--panel: #18191b;
+	--panel-header: #131416;
+	--sidebar: #0e0f10;
+	--sidebar-foreground: #c3c9d2;
+	--sidebar-primary: #f3f4f6;
+	--sidebar-primary-foreground: #18191b;
+	--sidebar-accent: rgb(255 255 255 / 0.05);
+	--sidebar-accent-foreground: #f3f4f6;
+	--sidebar-active: rgb(255 255 255 / 0.08);
+	--sidebar-border: rgb(255 255 255 / 0.06);
+	--sidebar-ring: #6f7988;
+	--glass-tint: rgb(14 15 16 / 0.55);
+
+	--shadow-ink: 0 0 0;
+	--elevation-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+	--elevation-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35), 0 1px 3px 0 rgb(0 0 0 / 0.2);
+	--elevation-md:
+		0 0 0 1px rgb(255 255 255 / 0.02), 0 4px 8px -2px rgb(0 0 0 / 0.4),
+		0 12px 32px -4px rgb(0 0 0 / 0.5);
+	--elevation-lg:
+		0 0 0 1px rgb(255 255 255 / 0.02), 0 8px 16px -4px rgb(0 0 0 / 0.4),
+		0 24px 64px -12px rgb(0 0 0 / 0.65);
+}
+
+/* The landing page's typeface, kept while the app moves to Inter. */
+[data-font="brand"] {
+	--font-ui: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
 }

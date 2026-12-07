@@ -39,7 +39,7 @@ export function AboutPanel() {
 	return (
 		<Panel>
 			<PanelBody className="flex items-center gap-5 py-6">
-				<img src={icon} alt="" className="size-20 shrink-0 drop-shadow-sm" draggable={false} />
+				<img src={icon} alt="" className="size-20 shrink-0" draggable={false} />
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					<h3 className="text-xl font-semibold tracking-tight">Invoicing</h3>
 					<p className="text-sm text-muted-foreground">

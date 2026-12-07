@@ -1,0 +1,25 @@
+{
+	"name": "@dawnstudio/integrations",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./types": "./src/types.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@dawnstudio/core": "workspace:*",
+		"nodemailer": "10.5.0",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@dawnstudio/config": "workspace:*",
+		"@types/node": "^24",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.0"
+	}
+}

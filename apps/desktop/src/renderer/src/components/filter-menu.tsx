@@ -12,7 +12,7 @@ import { cn } from "@dawnstudio/ui/lib/utils";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** A list filter as an outline button with a menu of choices ("Client ▾", "Period ▾"). */
+/** A list filter as a quiet button with a menu of choices ("Client ▾", "Period ▾"). */
 export function FilterMenu({
 	icon,
 	label,
@@ -34,9 +34,12 @@ export function FilterMenu({
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button
-					variant="outline"
+					variant="ghost"
 					size="sm"
-					className={cn("max-w-52 font-normal", active && "border-brand-ink/40 text-foreground")}
+					className={cn(
+						"max-w-52 font-normal text-muted-foreground",
+						active && "bg-accent text-foreground",
+					)}
 				>
 					{icon}
 					<span className="truncate">{label}</span>

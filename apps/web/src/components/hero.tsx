@@ -1,113 +1,107 @@
 import { transitions } from "@dawnstudio/ui/motion";
 import { ArrowRight, Download } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { InvoiceDemo } from "./demos/invoice-demo";
+import { AppShell } from "./app/app-shell";
 
 const rise = {
-	hidden: { opacity: 0, y: 16, filter: "blur(6px)" },
+	hidden: { opacity: 0, y: 14, filter: "blur(6px)" },
 	visible: { opacity: 1, y: 0, filter: "blur(0px)", transition: transitions.smooth },
 };
 
-/** The headline and calls to action on the left, an invoice writing itself on the right. */
+const FACTS = ["Local-first", "No account", "Any currency", "macOS · Windows · Linux"];
+
+/** Headline and calls to action, then the app itself, working, in the frame. */
 export function Hero({ version }: { version?: string }) {
 	const reduced = useReducedMotion();
 	return (
-		<section className="relative overflow-hidden border-b">
-			{/* Grid and glow behind everything. */}
-			<div
-				aria-hidden="true"
-				className="pointer-events-none absolute inset-0 -z-10 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_70%_40%,black,transparent_70%)]"
-			/>
-			<div
-				aria-hidden="true"
-				className="pointer-events-none absolute top-1/4 right-[-10%] -z-10 size-[640px] rounded-full bg-primary/20 blur-[140px]"
-			/>
-			<div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pt-16 pb-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pt-24 lg:pb-28">
+		<section className="relative border-b">
+			<div className="relative mx-auto max-w-6xl border-x">
 				<motion.div
 					initial={reduced ? false : "hidden"}
 					animate="visible"
-					transition={{ staggerChildren: 0.08 }}
-					className="flex flex-col items-start gap-7"
+					transition={{ staggerChildren: 0.07 }}
+					className="grid gap-12 px-5 pt-20 pb-20 sm:px-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-end lg:gap-16 lg:px-14 lg:pt-32 lg:pb-24"
 				>
-					<motion.a
-						variants={rise}
-						href="/changelog"
-						className="group inline-flex items-center gap-2 rounded-full border bg-card/60 py-1 pr-3 pl-1 text-sm text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
-					>
-						<span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
-							{version ? `v${version}` : "New"}
-						</span>
-						Now on macOS, Windows and Linux
-						<ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-					</motion.a>
-					<motion.h1
-						variants={rise}
-						className="text-[2.9rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-[4.25rem]"
-					>
-						Invoices that look like{" "}
-						<span className="relative whitespace-nowrap text-brand-ink">
-							your brand
-							<motion.svg
-								aria-hidden="true"
-								viewBox="0 0 300 20"
-								className="absolute -bottom-2 left-0 h-3 w-full text-primary"
-								preserveAspectRatio="none"
+					<div className="flex flex-col items-start gap-8">
+						<motion.a
+							variants={rise}
+							href="/changelog"
+							className="group inline-flex items-center gap-2 rounded-md border bg-card py-1 pr-2.5 pl-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+						>
+							<span className="rounded-[5px] bg-primary px-1.5 py-0.5 font-mono text-[0.6875rem] font-medium text-primary-foreground">
+								{version ? `v${version}` : "New"}
+							</span>
+							Now on macOS, Windows and Linux
+							<ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+						</motion.a>
+						<motion.h1
+							variants={rise}
+							className="text-[2.85rem] leading-[0.98] font-semibold tracking-[-0.05em] text-balance sm:text-[4.75rem]"
+						>
+							Every invoice,
+							<br />
+							<span className="text-muted-foreground">accounted for.</span>
+						</motion.h1>
+					</div>
+					<div className="flex flex-col items-start gap-8">
+						<motion.p
+							variants={rise}
+							className="max-w-md text-[1.0625rem] leading-relaxed text-pretty text-muted-foreground"
+						>
+							Branded invoices, payments, clients and reports in one fast desktop app for
+							freelancers and small studios. Your books live on your disk, not on our servers.
+						</motion.p>
+						<motion.div variants={rise} className="flex flex-wrap gap-2.5">
+							<a
+								href="/download"
+								className="group inline-flex h-10 items-center gap-2 rounded-lg bg-foreground px-4 font-medium text-background transition-[opacity,transform] hover:opacity-90 active:scale-[0.98] [&_svg]:size-4"
 							>
-								<motion.path
-									d="M4 14 C 80 4, 200 4, 296 12"
-									fill="none"
-									stroke="currentColor"
-									strokeWidth="5"
-									strokeLinecap="round"
-									initial={reduced ? false : { pathLength: 0 }}
-									animate={{ pathLength: 1 }}
-									transition={{ duration: 0.9, delay: 0.7, ease: [0.65, 0, 0.35, 1] }}
-								/>
-							</motion.svg>
-						</span>
-					</motion.h1>
-					<motion.p variants={rise} className="max-w-md text-lg text-pretty text-muted-foreground">
-						A calm desktop app for freelancers and small studios. Write an invoice in a minute, send
-						a PDF that looks designed, and see who's paid. Everything stays on your computer.
-					</motion.p>
-					<motion.div variants={rise} className="flex flex-wrap gap-3">
-						<a
-							href="/download"
-							className="group inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-medium text-primary-foreground shadow-[0_10px_30px_-10px] shadow-primary/70 transition-[filter,transform] hover:brightness-110 active:scale-[0.98] [&_svg]:size-4"
-						>
-							<Download className="transition-transform group-hover:translate-y-0.5" />
-							Download Invoicing
-						</a>
-						<button
-							type="button"
-							data-open-command
-							className="inline-flex h-11 items-center gap-2.5 rounded-lg border bg-card/60 px-4 font-medium backdrop-blur transition-colors hover:bg-accent"
-						>
-							Press
-							<kbd className="rounded border bg-background px-1.5 py-0.5 font-sans text-xs text-muted-foreground">
-								⌘K
-							</kbd>
-						</button>
+								<Download className="transition-transform group-hover:translate-y-0.5" />
+								Download Invoicing
+							</a>
+							<a
+								href="#product"
+								className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 font-medium transition-colors hover:bg-accent"
+							>
+								See how it works
+							</a>
+						</motion.div>
+					</div>
+				</motion.div>
+
+				{/* The product, on a faint grid, fading into the next band. */}
+				<div className="relative border-t px-3 pt-3 sm:px-10 sm:pt-12 lg:px-14 lg:pt-16">
+					<div
+						aria-hidden="true"
+						className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:32px_32px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"
+					/>
+					<div
+						aria-hidden="true"
+						className="pointer-events-none absolute top-0 left-1/2 h-64 w-2/3 -translate-x-1/2 rounded-full bg-primary/15 blur-[120px]"
+					/>
+					<motion.div
+						initial={reduced ? false : { opacity: 0, y: 48 }}
+						animate={{ opacity: 1, y: 0 }}
+						transition={{ ...transitions.smooth, delay: 0.35 }}
+						className="relative"
+					>
+						<AppShell className="rounded-b-none border-b-0" />
 					</motion.div>
-					<motion.ul variants={rise} className="flex flex-wrap gap-1.5" aria-label="Highlights">
-						{["Local-first", "No account", "Any currency", "Works offline"].map((tag) => (
-							<li
-								key={tag}
-								className="rounded-md border bg-card/60 px-2 py-1 text-xs text-muted-foreground"
-							>
-								{tag}
-							</li>
-						))}
-					</motion.ul>
-				</motion.div>
-				<motion.div
-					initial={reduced ? false : { opacity: 0, y: 40, rotateX: 12 }}
-					animate={{ opacity: 1, y: 0, rotateX: 0 }}
-					transition={{ ...transitions.smooth, delay: 0.25 }}
-					className="[perspective:1600px]"
+				</div>
+				<ul
+					className="grid grid-cols-2 border-t font-mono text-[0.6875rem] tracking-[0.08em] text-muted-foreground uppercase sm:grid-cols-4"
+					aria-label="Highlights"
 				>
-					<InvoiceDemo />
-				</motion.div>
+					{FACTS.map((fact, index) => (
+						<li
+							key={fact}
+							className={`flex items-center gap-2 px-5 py-6 sm:px-8 lg:py-7 ${index % 2 === 1 ? "border-l" : ""} ${index > 1 ? "border-t sm:border-t-0" : ""} ${index === 2 ? "sm:border-l" : ""}`}
+						>
+							<span className="size-1 rounded-full bg-brand-ink" />
+							{fact}
+						</li>
+					))}
+				</ul>
 			</div>
 		</section>
 	);

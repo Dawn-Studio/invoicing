@@ -36,6 +36,20 @@
       "when": 1795134821898,
       "tag": "0004_assistant_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795391424353,
+      "tag": "0005_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796309730151,
+      "tag": "0006_invoice_locale",
+      "breakpoints": true
     }
   ]
 }

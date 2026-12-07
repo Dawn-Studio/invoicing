@@ -17,8 +17,8 @@ export type Palette = (typeof PALETTES)[number]["value"];
 const EVENT = "palettechange";
 
 export function currentPalette(): Palette {
-	if (typeof document === "undefined") return "lime";
-	return (document.documentElement.dataset.palette as Palette | undefined) ?? "lime";
+	if (typeof document === "undefined") return "violet";
+	return (document.documentElement.dataset.palette as Palette | undefined) ?? "violet";
 }
 
 /** Recolours the whole page and remembers the choice for the next visit. */

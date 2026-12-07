@@ -41,7 +41,7 @@ export function Window({
 	);
 }
 
-/** A lime check in a circle, like the app's checklists. */
+/** An accent check in a circle, like the app's checklists. */
 export function CheckItem({ children }: { children: ReactNode }) {
 	return (
 		<li className="flex items-start gap-2.5 text-[0.9375rem] text-muted-foreground">

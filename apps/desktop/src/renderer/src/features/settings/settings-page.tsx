@@ -41,7 +41,6 @@ import {
 	useUpdatePaymentAccount,
 	useUpdateTaxRate,
 } from "../../lib/queries";
-import { StartScreenPanel } from "../home/start-screen";
 import { LogoPanel } from "../profile/logo-panel";
 import { ProfileForm, type ProfileSection } from "../profile/profile-form";
 import { AboutPanel } from "../updates/about-panel";
@@ -50,10 +49,13 @@ import { PalettePanel, ThemePanel } from "./appearance-panel";
 import { AssistantSettings } from "./assistant-settings";
 import { BrandingPanel } from "./branding-panel";
 import { DataPanel } from "./data-panel";
-import { EmailPanel } from "./email-panel";
+import { ChatPanel, EmailPanel } from "./email-panel";
 import { ExportPanel } from "./export-panel";
+import { IntegrationsPanel } from "./integrations-panel";
+import { McpSettings } from "./mcp-settings";
 import { PaymentAccountForm } from "./payment-account-form";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "./sections";
+import { StartScreenPanel } from "./start-screen";
 import { TaxRateForm } from "./tax-rate-form";
 
 /** `/settings/:section`: one settings page, picked in the settings sidebar. */
@@ -125,8 +127,15 @@ function SectionContent({ id }: { id: SettingsSectionId }) {
 			);
 		case "email":
 			return (
-				<PageSection>
+				<PageSection className="flex flex-col gap-5">
 					<EmailPanel />
+					<ChatPanel />
+				</PageSection>
+			);
+		case "integrations":
+			return (
+				<PageSection className="flex flex-col gap-5">
+					<IntegrationsPanel />
 				</PageSection>
 			);
 		case "appearance":
@@ -147,6 +156,12 @@ function SectionContent({ id }: { id: SettingsSectionId }) {
 			return (
 				<PageSection className="flex flex-col gap-5">
 					<AssistantSettings />
+				</PageSection>
+			);
+		case "mcp":
+			return (
+				<PageSection className="flex flex-col gap-5">
+					<McpSettings />
 				</PageSection>
 			);
 		case "shortcuts":

@@ -37,10 +37,10 @@ import { Page, PageSection } from "../../components/page";
 import { LoadError } from "../../components/states";
 import { formatAmount, formatIsoDate } from "../../lib/format";
 import { showSaveError } from "../../lib/forms";
-import { usePeriodReport } from "../../lib/queries";
+import { usePeriodReport, useProfile } from "../../lib/queries";
 import { rpc } from "../../lib/rpc";
 import { PERIODS, type Period, periodRange } from "../invoices/list-filters";
-import { CurrencyMenu, StatTile } from "./report-parts";
+import { ConversionNote, CurrencyMenu, STAT_STRIP, StatTile } from "./report-parts";
 
 const revealLabel = window.api.platform === "darwin" ? "Show in Finder" : "Show in folder";
 
@@ -90,11 +90,15 @@ export function ReportsPage() {
 	const range = periodRange(period, today);
 	const { data: report, error, refetch } = usePeriodReport({ ...range, currency: requested });
 
+	const workspaceCurrency = useProfile().data?.defaultCurrency;
+
+	/** An empty value clears the parameter (for currency: every currency, converted). */
 	const setParam = (key: string, value: string) =>
 		setParams(
 			(current) => {
 				const next = new URLSearchParams(current);
-				next.set(key, value);
+				if (value) next.set(key, value);
+				else next.delete(key);
 				return next;
 			},
 			{ replace: true },
@@ -111,7 +115,7 @@ export function ReportsPage() {
 				<>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="outline" size="sm" className="font-normal">
+							<Button variant="ghost" size="sm" className="font-normal">
 								<Calendar />
 								{PERIODS.find((p) => p.value === period)?.label}
 								<ChevronDown className="text-muted-foreground" />
@@ -129,16 +133,27 @@ export function ReportsPage() {
 					</DropdownMenu>
 					{report ? (
 						<CurrencyMenu
-							currency={report.currency}
+							currency={report.conversion ? "" : report.currency}
 							currencies={report.currencies}
+							all={
+								workspaceCurrency !== undefined &&
+								report.currencies.some((c) => c !== workspaceCurrency)
+									? workspaceCurrency
+									: undefined
+							}
 							onChange={(currency) => setParam("currency", currency)}
 						/>
 					) : null}
 				</>
 			}
 		>
-			<PageSection className="-mb-2 px-1 text-sm text-muted-foreground">
-				{formatIsoDate(range.from)} – {formatIsoDate(range.to)}
+			<PageSection className="-mb-2 flex flex-col gap-1">
+				<p className="px-1 text-sm text-muted-foreground">
+					{formatIsoDate(range.from)} – {formatIsoDate(range.to)}
+				</p>
+				{report?.conversion ? (
+					<ConversionNote conversion={report.conversion} unconverted={report.unconverted} />
+				) : null}
 			</PageSection>
 
 			{error ? (
@@ -146,14 +161,16 @@ export function ReportsPage() {
 					<LoadError error={error} retry={() => void refetch()} />
 				</PageSection>
 			) : !report ? (
-				<PageSection className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+				<PageSection className={STAT_STRIP}>
 					{[0, 1, 2, 3].map((i) => (
-						<Skeleton key={i} className="h-24 rounded-lg" />
+						<div key={i}>
+							<Skeleton className="h-16 rounded-md" />
+						</div>
 					))}
 				</PageSection>
 			) : (
 				<>
-					<PageSection className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+					<PageSection className={STAT_STRIP}>
 						<StatTile
 							label="Invoiced"
 							icon={<FileText />}
@@ -189,15 +206,15 @@ export function ReportsPage() {
 								<PanelTitle>Revenue by client</PanelTitle>
 								<PanelLabel>{report.currency}</PanelLabel>
 							</PanelHeader>
-							<PanelBody className="px-0 py-0">
+							<PanelBody className="rounded-none border-x-0 border-t-0 bg-transparent px-0 py-0">
 								{report.clients.length === 0 ? (
-									<p className="px-5 py-4 text-sm text-muted-foreground">
+									<p className="px-1 py-4 text-sm text-muted-foreground">
 										No invoices or payments in this period.
 									</p>
 								) : (
 									<table className="w-full text-[0.9375rem]">
 										<thead>
-											<tr className="border-b text-left text-xs text-muted-foreground [&>th]:px-5 [&>th]:py-2.5 [&>th]:font-medium">
+											<tr className="border-b text-left text-xs text-muted-foreground [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium [&>th:first-child]:pl-1 [&>th:last-child]:pr-1">
 												<th>Client</th>
 												<th className="text-right">Invoices</th>
 												<th className="text-right">Invoiced</th>
@@ -209,7 +226,7 @@ export function ReportsPage() {
 											{report.clients.map((client) => (
 												<tr
 													key={client.clientId ?? client.name}
-													className="tabular-nums [&>td]:px-5 [&>td]:py-2.5"
+													className="tabular-nums [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-1 [&>td:last-child]:pr-1"
 												>
 													<td className="max-w-0 w-[40%]">
 														<div className="flex flex-col gap-1.5">
@@ -224,9 +241,9 @@ export function ReportsPage() {
 																<span className="truncate">{client.name}</span>
 															)}
 															{/* Share of the period's largest client, as a thin meter. */}
-															<span className="h-1 w-full overflow-hidden rounded-full bg-muted">
+															<span className="h-[3px] w-full overflow-hidden rounded-full bg-muted">
 																<span
-																	className="block h-full rounded-full bg-brand-ink"
+																	className="block h-full rounded-full bg-brand-ink/70"
 																	style={{
 																		width: `${topInvoiced > 0 ? (client.invoiced / topInvoiced) * 100 : 0}%`,
 																	}}
@@ -265,15 +282,15 @@ export function ReportsPage() {
 								<PanelTitle>Tax summary</PanelTitle>
 								<PanelLabel>{report.currency}</PanelLabel>
 							</PanelHeader>
-							<PanelBody className="px-0 py-0">
+							<PanelBody className="rounded-none border-x-0 border-t-0 bg-transparent px-0 py-0">
 								{report.taxes.length === 0 ? (
-									<p className="px-5 py-4 text-sm text-muted-foreground">
+									<p className="px-1 py-4 text-sm text-muted-foreground">
 										No invoices issued in this period.
 									</p>
 								) : (
 									<table className="w-full text-[0.9375rem]">
 										<thead>
-											<tr className="border-b text-left text-xs text-muted-foreground [&>th]:px-5 [&>th]:py-2.5 [&>th]:font-medium">
+											<tr className="border-b text-left text-xs text-muted-foreground [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium [&>th:first-child]:pl-1 [&>th:last-child]:pr-1">
 												<th>Rate</th>
 												<th className="text-right">Invoices</th>
 												<th className="text-right">Taxable amount</th>
@@ -282,7 +299,10 @@ export function ReportsPage() {
 										</thead>
 										<tbody className="divide-y">
 											{report.taxes.map((tax) => (
-												<tr key={tax.rate} className="tabular-nums [&>td]:px-5 [&>td]:py-2.5">
+												<tr
+													key={tax.rate}
+													className="tabular-nums [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-1 [&>td:last-child]:pr-1"
+												>
 													<td>{tax.rate === 0 ? "No tax" : `${formatRate(tax.rate)}%`}</td>
 													<td className="text-right text-muted-foreground">{tax.invoiceCount}</td>
 													<td className="text-right">{formatAmount(tax.base, report.currency)}</td>
@@ -293,7 +313,7 @@ export function ReportsPage() {
 											))}
 										</tbody>
 										<tfoot>
-											<tr className="border-t font-medium tabular-nums [&>td]:px-5 [&>td]:py-2.5">
+											<tr className="border-t font-medium tabular-nums [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-1 [&>td:last-child]:pr-1">
 												<td>Total</td>
 												<td />
 												<td className="text-right">
@@ -357,11 +377,13 @@ function ExportPanel({ from, to }: { from: string; to: string }) {
 				<PanelTitle>Export</PanelTitle>
 				<PanelLabel>For your accountant</PanelLabel>
 			</PanelHeader>
-			<PanelBody>
+			<PanelBody className="rounded-none border-x-0 border-t-0 bg-transparent px-1">
 				<RowList>
 					{EXPORTS.map(({ kind, label, description, icon: Icon, unit }) => (
 						<li key={kind} className="flex items-center gap-3">
-							<Icon className="size-4 shrink-0 text-muted-foreground" />
+							<span className="icon-chip size-8 rounded-lg">
+								<Icon />
+							</span>
 							<div className="min-w-0 flex-1">
 								<div className="text-[0.9375rem]">
 									{label}

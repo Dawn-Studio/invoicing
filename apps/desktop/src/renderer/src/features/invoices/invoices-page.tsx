@@ -9,28 +9,26 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@dawnstudio/ui/components/empty";
-import { Input } from "@dawnstudio/ui/components/input";
 import { Spinner } from "@dawnstudio/ui/components/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@dawnstudio/ui/components/tooltip";
 import { cn } from "@dawnstudio/ui/lib/utils";
 import { useAppHotkeys, useHotkey } from "@tanstack/react-hotkeys";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-	Calendar,
-	Check,
-	CircleCheck,
-	Coins,
-	FileDown,
-	FileText,
-	Plus,
-	Search,
-	Users,
-	X,
-} from "lucide-react";
+import { Calendar, CircleCheck, Coins, FileDown, FileText, Plus, Users, X } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { FilterMenu } from "../../components/filter-menu";
+import {
+	BulkBar,
+	ListHead,
+	ListSearch,
+	ListSummary,
+	ListTabs,
+	ListToolbar,
+	listRowClass,
+	RowCheck,
+} from "../../components/list";
 import { Page, PageSection } from "../../components/page";
 import { Shortcut } from "../../components/shortcut";
 import { formatAmount, formatIsoDate } from "../../lib/format";
@@ -236,7 +234,7 @@ export function InvoicesPage() {
 		return (
 			<Page title="Invoices" actions={newButton("New invoice", "sm")}>
 				<PageSection>
-					<Empty className="rounded-xl border bg-panel py-16">
+					<Empty className="py-24">
 						<EmptyHeader>
 							<EmptyMedia variant="icon">
 								<FileText />
@@ -258,163 +256,153 @@ export function InvoicesPage() {
 	const outstanding = outstandingByCurrency(invoices);
 
 	return (
-		<Page title="Invoices" actions={newButton("New invoice", "sm")} className="max-w-5xl gap-4">
-			<PageSection className="flex flex-col gap-3">
-				<div className="flex items-center gap-1 overflow-x-auto">
-					{STATUS_TABS.map(({ value, label }) => (
-						<button
-							key={value}
-							type="button"
-							aria-pressed={tab === value}
-							onClick={() => setParam("status", value === "all" ? undefined : value)}
-							className={cn(
-								"flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-								tab === value && "bg-accent font-medium text-foreground",
-							)}
-						>
-							{label}
-							<span className="text-xs text-muted-foreground tabular-nums">{counts[value]}</span>
-						</button>
-					))}
-				</div>
-				<div className="flex flex-wrap items-center gap-2">
-					<div className="relative min-w-56 flex-1">
-						<Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-						<Input
+		<Page title="Invoices" actions={newButton("New invoice", "sm")} flush>
+			<PageSection>
+				<ListToolbar>
+					<ListTabs
+						tabs={STATUS_TABS}
+						value={tab}
+						counts={counts}
+						onChange={(value) => setParam("status", value === "all" ? undefined : value)}
+					/>
+					<div className="ml-auto flex flex-wrap items-center gap-1">
+						{filtered ? (
+							<Button
+								variant="ghost"
+								size="sm"
+								className="text-muted-foreground"
+								onClick={() => {
+									setSearch("");
+									setParams(tab === "all" ? {} : { status: tab }, { replace: true });
+								}}
+							>
+								<X />
+								Clear
+							</Button>
+						) : null}
+						<FilterMenu
+							icon={<Users />}
+							label={clientName ?? "Client"}
+							active={Boolean(clientId)}
+							value={clientId ?? ""}
+							onChange={(value) => setParam("client", value || undefined)}
+							options={clients
+								.filter((c) => !c.archivedAt || c.id === clientId)
+								.map((c) => ({ value: c.id, label: c.name }))}
+							anyLabel="All clients"
+						/>
+						<FilterMenu
+							icon={<Calendar />}
+							label={PERIODS.find((p) => p.value === period)?.label ?? "Period"}
+							active={Boolean(period)}
+							value={period ?? ""}
+							onChange={(value) => setParam("period", value || undefined)}
+							options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
+							anyLabel="Any time"
+						/>
+						{currencies.length > 1 || currency ? (
+							<FilterMenu
+								icon={<Coins />}
+								label={currency ?? "Currency"}
+								active={Boolean(currency)}
+								value={currency ?? ""}
+								onChange={(value) => setParam("currency", value || undefined)}
+								options={currencies.map((c) => ({ value: c, label: c }))}
+								anyLabel="All currencies"
+							/>
+						) : null}
+						<ListSearch
 							ref={searchRef}
 							value={search}
-							onChange={(event) => setSearch(event.target.value)}
-							onKeyDown={(event) => event.key === "Escape" && event.currentTarget.blur()}
-							placeholder="Search number, client or line items"
-							className="h-8 pr-9 pl-8"
-							aria-label="Search invoices"
-						/>
-						<Shortcut
+							onChange={setSearch}
+							placeholder="Search invoices"
+							label="Search invoices"
 							hotkey={hotkeys["list.search"].hotkey}
-							className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
+							className="ml-1"
 						/>
 					</div>
-					<FilterMenu
-						icon={<Users />}
-						label={clientName ?? "Client"}
-						active={Boolean(clientId)}
-						value={clientId ?? ""}
-						onChange={(value) => setParam("client", value || undefined)}
-						options={clients
-							.filter((c) => !c.archivedAt || c.id === clientId)
-							.map((c) => ({ value: c.id, label: c.name }))}
-						anyLabel="All clients"
-					/>
-					<FilterMenu
-						icon={<Calendar />}
-						label={PERIODS.find((p) => p.value === period)?.label ?? "Period"}
-						active={Boolean(period)}
-						value={period ?? ""}
-						onChange={(value) => setParam("period", value || undefined)}
-						options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
-						anyLabel="Any time"
-					/>
-					{currencies.length > 1 || currency ? (
-						<FilterMenu
-							icon={<Coins />}
-							label={currency ?? "Currency"}
-							active={Boolean(currency)}
-							value={currency ?? ""}
-							onChange={(value) => setParam("currency", value || undefined)}
-							options={currencies.map((c) => ({ value: c, label: c }))}
-							anyLabel="All currencies"
-						/>
-					) : null}
-					{filtered ? (
-						<Button
-							variant="ghost"
-							size="sm"
-							className="text-muted-foreground"
-							onClick={() => {
-								setSearch("");
-								setParams(tab === "all" ? {} : { status: tab }, { replace: true });
-							}}
-						>
-							<X />
-							Clear filters
-						</Button>
-					) : null}
-				</div>
+				</ListToolbar>
 			</PageSection>
 
 			<PageSection>
-				<div className="overflow-hidden rounded-lg border bg-panel">
-					<div className="flex items-center justify-between gap-3 border-b px-4 py-2 text-xs text-muted-foreground">
+				<ListHead>
+					<span className="w-4 shrink-0" />
+					<span className="w-24 shrink-0">Status</span>
+					<span className="w-32 shrink-0">Number</span>
+					<span className="min-w-0 flex-1">Client</span>
+					<span className="hidden w-32 shrink-0 text-right md:block">Due</span>
+					<span className="w-28 shrink-0 text-right">Amount</span>
+					<span className="w-10 shrink-0" />
+				</ListHead>
+				{invoices.length === 0 ? (
+					<p className="border-b py-16 text-center text-[0.9375rem] text-muted-foreground">
+						{isPending ? "" : "No invoices match these filters."}
+					</p>
+				) : (
+					<ul ref={listRef} className="flex flex-col">
+						{invoices.map((invoice) => (
+							<ListRow
+								key={invoice.id}
+								invoice={invoice}
+								today={today}
+								focused={focused === invoice.id}
+								selected={selected.has(invoice.id)}
+								selecting={selected.size > 0}
+								onToggle={() => toggle(invoice.id)}
+								onOpen={() => navigate(`/invoices/${invoice.id}`)}
+								onHover={() => setFocused(invoice.id)}
+							/>
+						))}
+					</ul>
+				)}
+				<ListSummary>
+					<span>
+						{invoices.length} {invoices.length === 1 ? "invoice" : "invoices"}
+					</span>
+					{outstanding.length > 0 ? (
 						<span>
-							{invoices.length} {invoices.length === 1 ? "invoice" : "invoices"}
-						</span>
-						{outstanding.length > 0 ? (
-							<span className="tabular-nums">
-								Outstanding{" "}
+							Outstanding{" "}
+							<span className="text-foreground">
 								{outstanding
 									.map(([cur, amount]) => `${formatAmount(amount, cur)} ${cur}`)
 									.join(" · ")}
 							</span>
-						) : null}
-					</div>
-					{invoices.length === 0 ? (
-						<p className="py-12 text-center text-[0.9375rem] text-muted-foreground">
-							{isPending ? "" : "No invoices match these filters."}
-						</p>
-					) : (
-						<ul ref={listRef} className="flex flex-col divide-y">
-							{invoices.map((invoice) => (
-								<ListRow
-									key={invoice.id}
-									invoice={invoice}
-									today={today}
-									focused={focused === invoice.id}
-									selected={selected.has(invoice.id)}
-									selecting={selected.size > 0}
-									onToggle={() => toggle(invoice.id)}
-									onOpen={() => navigate(`/invoices/${invoice.id}`)}
-									onHover={() => setFocused(invoice.id)}
-								/>
-							))}
-						</ul>
-					)}
-				</div>
+						</span>
+					) : null}
+				</ListSummary>
 			</PageSection>
 
 			{selected.size > 0 ? (
-				<div className="pointer-events-none sticky bottom-5 z-10 flex justify-center">
-					<div className="pointer-events-auto flex items-center gap-1 rounded-xl border bg-popover/70 p-1.5 pl-3.5 shadow-[0_12px_40px_-10px_rgb(0_0_0/0.35)] backdrop-blur-2xl backdrop-saturate-[1.8]">
-						<span className="mr-2 text-sm font-medium tabular-nums">{selected.size} selected</span>
-						<Button
-							size="sm"
-							variant="ghost"
-							onClick={markPaid}
-							disabled={payable.length === 0 || busy !== null}
-						>
-							{busy === "paid" ? <Spinner /> : <CircleCheck />}
-							Mark paid
-							<Shortcut hotkey={hotkeys["list.markPaid"].hotkey} />
-						</Button>
-						<Button
-							size="sm"
-							variant="ghost"
-							onClick={exportPdfs}
-							disabled={exportable.length === 0 || busy !== null}
-						>
-							{busy === "export" ? <Spinner /> : <FileDown />}
-							Export PDFs
-							<Shortcut hotkey={hotkeys["list.export"].hotkey} />
-						</Button>
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label="Clear selection"
-							onClick={() => setSelected(new Set())}
-						>
-							<X />
-						</Button>
-					</div>
-				</div>
+				<BulkBar count={selected.size}>
+					<Button
+						size="sm"
+						variant="ghost"
+						onClick={markPaid}
+						disabled={payable.length === 0 || busy !== null}
+					>
+						{busy === "paid" ? <Spinner /> : <CircleCheck />}
+						Mark paid
+						<Shortcut hotkey={hotkeys["list.markPaid"].hotkey} />
+					</Button>
+					<Button
+						size="sm"
+						variant="ghost"
+						onClick={exportPdfs}
+						disabled={exportable.length === 0 || busy !== null}
+					>
+						{busy === "export" ? <Spinner /> : <FileDown />}
+						Export PDFs
+						<Shortcut hotkey={hotkeys["list.export"].hotkey} />
+					</Button>
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						aria-label="Clear selection"
+						onClick={() => setSelected(new Set())}
+					>
+						<X />
+					</Button>
+				</BulkBar>
 			) : null}
 		</Page>
 	);
@@ -459,35 +447,19 @@ function ListRow({
 		<li
 			data-id={invoice.id}
 			data-focused={focused || undefined}
-			className={cn(
-				"group relative flex h-11 cursor-default items-center gap-3 px-3 text-[0.9375rem] transition-colors",
-				focused && "bg-accent/70",
-				selected && "bg-primary/10 dark:bg-primary/8",
-			)}
+			className={listRowClass({ focused, selected })}
 			onMouseMove={onHover}
 			onClick={(event) => {
 				if (event.metaKey || event.ctrlKey || event.shiftKey || selecting) onToggle();
 				else onOpen();
 			}}
 		>
-			<button
-				type="button"
-				aria-pressed={selected}
-				aria-label={`Select ${invoice.number ?? "draft"}`}
-				onClick={(event) => {
-					event.stopPropagation();
-					onToggle();
-				}}
-				className={cn(
-					"flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-opacity",
-					selected ? "border-primary bg-primary text-primary-foreground" : "bg-background",
-					!selected &&
-						!selecting &&
-						"opacity-0 group-hover:opacity-100 group-data-[focused]:opacity-100",
-				)}
-			>
-				{selected ? <Check className="size-3" strokeWidth={3} /> : null}
-			</button>
+			<RowCheck
+				label={`Select ${invoice.number ?? "draft"}`}
+				selected={selected}
+				selecting={selecting}
+				onToggle={onToggle}
+			/>
 			<StatusBadge status={status} className="w-24" />
 			<span
 				className={cn(
@@ -514,7 +486,9 @@ function ListRow({
 			>
 				{formatAmount(invoice.total, invoice.currency)}
 			</span>
-			<UnitTag className="shrink-0">{invoice.currency}</UnitTag>
+			<span className="w-10 shrink-0">
+				<UnitTag>{invoice.currency}</UnitTag>
+			</span>
 		</li>
 	);
 }

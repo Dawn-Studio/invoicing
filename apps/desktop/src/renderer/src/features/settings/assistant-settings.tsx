@@ -262,8 +262,8 @@ function ChangesPanel({ status }: { status: AssistantStatus }) {
 				>
 					<span className="text-[0.9375rem]">Make changes without asking</span>
 					<span className="text-sm text-muted-foreground">
-						New clients, drafts and saved items are created straight away. It still never issues,
-						sends, records payments or deletes. Also in the assistant's box.
+						New clients, drafts and saved items are created, and drafts issued, straight away. It
+						still never sends, records payments or deletes. Also in the assistant's box.
 					</span>
 				</Label>
 				<Switch

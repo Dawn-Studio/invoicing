@@ -6,14 +6,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@dawnstudio/ui/components/select";
-import {
-	ChartColumn,
-	FileText,
-	House,
-	LayoutDashboard,
-	type LucideIcon,
-	Users,
-} from "lucide-react";
+import { ChartColumn, FileText, LayoutDashboard, type LucideIcon, Users } from "lucide-react";
 import { Navigate } from "react-router";
 import type { StartScreen } from "../../../../shared/contract";
 import { showSaveError } from "../../lib/forms";
@@ -26,7 +19,6 @@ export const START_SCREEN_OPTIONS: {
 	icon: LucideIcon;
 	path: string;
 }[] = [
-	{ value: "home", label: "Home", icon: House, path: "/home" },
 	{ value: "dashboard", label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
 	{ value: "invoices", label: "Invoices", icon: FileText, path: "/invoices" },
 	{ value: "clients", label: "Clients", icon: Users, path: "/clients" },
@@ -36,17 +28,17 @@ export const START_SCREEN_OPTIONS: {
 const isStartScreen = (value: string): value is StartScreen =>
 	START_SCREEN_OPTIONS.some((option) => option.value === value);
 
-/** "/": wherever the user chose to start (the assistant home unless they picked a screen). */
+/** "/": wherever the user chose to start (the dashboard unless they picked another screen). */
 export function StartScreenRedirect() {
 	const { data: screen, isPending } = useStartScreen();
 	if (isPending) return null;
-	const path = START_SCREEN_OPTIONS.find((option) => option.value === screen)?.path ?? "/home";
+	const path = START_SCREEN_OPTIONS.find((option) => option.value === screen)?.path ?? "/dashboard";
 	return <Navigate to={path} replace />;
 }
 
 /** Settings → Appearance: what the app opens with. */
 export function StartScreenPanel() {
-	const { data: screen = "home" } = useStartScreen();
+	const { data: screen = "dashboard" } = useStartScreen();
 	const set = useSetStartScreen();
 	return (
 		<Panel>

@@ -44,7 +44,7 @@ const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
  */
 export function SiteCommand() {
 	const [open, setOpen] = useState(false);
-	const [palette, setCurrent] = useState<Palette>("lime");
+	const [palette, setCurrent] = useState<Palette>("violet");
 	const [theme, setCurrentTheme] = useState<Theme>("system");
 
 	useEffect(() => {

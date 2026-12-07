@@ -98,8 +98,8 @@ export const useArchiveCatalogItem = () => useRpcMutation("catalog.archive", ["c
 export const useUnarchiveCatalogItem = () => useRpcMutation("catalog.unarchive", ["catalog"]);
 
 /** Reports are cheap to compute and change with almost any write, so they refetch on mount. */
-export const useDashboardReport = (currency?: string) =>
-	useRpcQuery("reports.dashboard", currency ? { currency } : undefined, { staleTime: 0 });
+export const useDashboardReport = () =>
+	useRpcQuery("reports.dashboard", undefined, { staleTime: 0 });
 export const usePeriodReport = (input: Input<"reports.period">) =>
 	useRpcQuery("reports.period", input, { staleTime: 0 });
 

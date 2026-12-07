@@ -29,7 +29,7 @@ export function useWorkspaceActions() {
 	return {
 		pending,
 		switchTo: (id: string) => run(() => rpc("workspaces.switch", { id })),
-		create: (name: string) => run(() => rpc("workspaces.create", { name })),
+		create: (name: string, id?: string) => run(() => rpc("workspaces.create", { name, id })),
 		remove: (id: string) => run(() => rpc("workspaces.delete", { id })),
 	};
 }

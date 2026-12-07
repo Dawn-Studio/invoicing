@@ -59,6 +59,32 @@
 	font-weight: 600;
 }
 
+/* A small cross where a section's hairline meets the frame's rails (components/frame.astro). */
+.frame-mark {
+	position: absolute;
+	z-index: 1;
+	width: 11px;
+	height: 11px;
+	pointer-events: none;
+	background:
+		linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 1px 100% no-repeat,
+		linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 100% 1px no-repeat;
+	opacity: 0.55;
+}
+
+/* Where a working piece of the UI sits: a faint dot grid on a slightly sunken surface. */
+.panel-stage {
+	background-color: color-mix(in oklab, var(--muted) 45%, var(--background));
+	background-image: radial-gradient(
+		color-mix(in oklab, var(--foreground) 9%, transparent) 1px,
+		transparent 1.2px
+	);
+	background-size: 16px 16px;
+}
+.dark .panel-stage {
+	background-color: color-mix(in oklab, var(--card) 55%, var(--background));
+}
+
 /* The currency strip on the home page. */
 .marquee {
 	animation: marquee 50s linear infinite;
@@ -68,7 +94,7 @@
 }
 @keyframes marquee {
 	to {
-		transform: translateX(calc(-50% - 0.375rem));
+		transform: translateX(-50%);
 	}
 }
 @media (prefers-reduced-motion: reduce) {

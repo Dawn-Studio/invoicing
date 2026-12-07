@@ -1,0 +1,32 @@
+---
+/**
+ * One band of the page, Attio-style: a hairline across the full width, and the content column
+ * framed by vertical rails that run unbroken from section to section, with a small cross where
+ * the lines meet.
+ */
+interface Props {
+	id?: string;
+	/** Classes for the full-width band (backgrounds). */
+	class?: string;
+	/** Classes for the framed column (padding, layout). */
+	inner?: string;
+	/** Draw the crosses on the top corners. */
+	marks?: boolean;
+	label?: string;
+}
+const { id, class: className, inner, marks = true, label } = Astro.props;
+---
+
+<section id={id} aria-label={label} class:list={["relative scroll-mt-14 border-b", className]}>
+	<div class:list={["relative mx-auto max-w-6xl border-x", inner]}>
+		{
+			marks ? (
+				<>
+					<span aria-hidden="true" class="frame-mark -top-px -left-px -translate-x-1/2 -translate-y-1/2" />
+					<span aria-hidden="true" class="frame-mark -top-px -right-px translate-x-1/2 -translate-y-1/2" />
+				</>
+			) : null
+		}
+		<slot />
+	</div>
+</section>

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_EMAIL_TEMPLATES, emailValues, fillTemplate, invoiceSummary } from "./email";
+import {
+	DEFAULT_CHAT_TEMPLATES,
+	DEFAULT_EMAIL_TEMPLATES,
+	emailValues,
+	fillTemplate,
+	invoiceSummary,
+} from "./email";
 import type { InvoiceSnapshot } from "./snapshot";
 
 const invoice = {
@@ -43,9 +49,26 @@ describe("email templates", () => {
 		}
 	});
 
+	it("leaves out lines with an empty payment link, and fills it when there is one", () => {
+		const template = "Due {invoice.dueDate}.\nPay online: {invoice.paymentLink}\nThanks";
+		expect(fillTemplate(template, emailValues(invoice, 0))).toBe(
+			`Due ${emailValues(invoice, 0)["invoice.dueDate"]}.\nThanks`,
+		);
+		const withLink = emailValues(invoice, 0, { paymentLink: "https://buy.stripe.com/x" });
+		expect(fillTemplate(template, withLink)).toContain("Pay online: https://buy.stripe.com/x");
+	});
+
+	it("fills the default chat templates completely", () => {
+		const values = emailValues(invoice, 0, { paymentLink: "https://pay" });
+		for (const template of Object.values(DEFAULT_CHAT_TEMPLATES)) {
+			expect(fillTemplate(template.body, values)).not.toMatch(/\{[a-z.]+\}/i);
+		}
+	});
+
 	it("summarises an invoice with payment details", () => {
 		const summary = invoiceSummary(invoice, 0);
 		expect(summary).toContain("Invoice INV-2026-0042 from Dawn Studio to Halden Studio AB");
 		expect(summary).toContain("IBAN: BE68 5390");
+		expect(invoiceSummary(invoice, 0, "https://pay")).toContain("Pay online: https://pay");
 	});
 });

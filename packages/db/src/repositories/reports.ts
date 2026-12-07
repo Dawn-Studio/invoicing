@@ -1,13 +1,17 @@
 import type {
+	ActivityEntry,
 	ClientRevenue,
+	Conversion,
+	Converter,
 	DashboardReport,
 	InvoiceSummary,
+	MoneyTotal,
 	MonthTotals,
 	PeriodReport,
 	TaxSummaryRow,
 } from "@dawnstudio/core";
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
-import { clients, invoiceItems, invoices, payments } from "../schema";
+import { clients, invoiceEvents, invoiceItems, invoices, payments } from "../schema";
 import type { RepositoryContext } from "./context";
 
 /**
@@ -17,6 +21,81 @@ import type { RepositoryContext } from "./context";
  */
 
 const BILLED = ["issued", "paid"] as const;
+
+/** Events that say something on their own; exports and draft creation are noise in a feed. */
+const FEED_EVENTS = [
+	"issued",
+	"payment",
+	"paymentRemoved",
+	"paid",
+	"unpaid",
+	"sent",
+	"voided",
+	"paymentLinkCreated",
+] as const;
+
+/** The ISO date `days` after `date`. */
+export function addDays(date: string, days: number): string {
+	const next = new Date(`${date}T00:00:00Z`);
+	next.setUTCDate(next.getUTCDate() + days);
+	return next.toISOString().slice(0, 10);
+}
+
+/** Summaries converted into the workspace's currency, and how (for the note under them). */
+export interface ReportConversion {
+	converter: Converter;
+	info: Conversion;
+}
+
+/**
+ * The currency an amount is counted in: converted into the workspace's currency at the rate
+ * of `date` when there's a converter and a rate, else left in its own currency.
+ */
+function counted(
+	conversion: ReportConversion | null | undefined,
+	currency: string,
+	amount: number,
+	date: string,
+): { currency: string; amount: number } {
+	if (!conversion) return { currency, amount };
+	const converted = conversion.converter.convert(amount, currency, date);
+	return converted === null
+		? { currency, amount }
+		: { currency: conversion.converter.target, amount: converted };
+}
+
+/**
+ * Sums kept apart per currency, listed in the given order (most used first), skipping
+ * currencies that come to nothing. With a conversion, everything that has a rate is added
+ * up in the workspace's currency; only currencies without one stay apart.
+ */
+class CurrencyTotals {
+	private readonly sums = new Map<string, number>();
+	private count = 0;
+	constructor(
+		private readonly order: string[],
+		private readonly conversion?: ReportConversion | null,
+	) {}
+
+	/** `date` picks the exchange rate: when the money moved, or today for open balances. */
+	add(currency: string, amount: number, date: string, count = 1) {
+		const money = counted(this.conversion, currency, amount, date);
+		this.sums.set(money.currency, (this.sums.get(money.currency) ?? 0) + money.amount);
+		this.count += count;
+	}
+
+	toJSON(): MoneyTotal {
+		const rank = (currency: string) => {
+			const index = this.order.indexOf(currency);
+			return index === -1 ? this.order.length : index;
+		};
+		const amounts = [...this.sums]
+			.filter(([, amount]) => amount !== 0)
+			.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+			.map(([currency, amount]) => ({ currency, amount }));
+		return { amounts, count: this.count };
+	}
+}
 
 /** "YYYY-MM" months ending with the one `today` falls in, oldest first. */
 export function lastMonths(today: string, count: number): string[] {
@@ -49,139 +128,238 @@ export function reportRepository(ctx: RepositoryContext) {
 	const pickCurrency = (all: string[], requested: string | undefined, fallback: string) =>
 		requested ?? all[0] ?? fallback;
 
-	const receivedBetween = (currency: string, from: string, to: string) =>
-		db
-			.select({
-				amount: sql<number>`coalesce(sum(${payments.amount}), 0)`,
-				count: sql<number>`count(distinct ${payments.invoiceId})`,
-			})
-			.from(payments)
-			.innerJoin(invoices, eq(payments.invoiceId, invoices.id))
-			.where(and(eq(invoices.currency, currency), gte(payments.date, from), lte(payments.date, to)))
-			.get() ?? { amount: 0, count: 0 };
+	/** The columns of an invoice list row. */
+	const summary = {
+		id: invoices.id,
+		number: invoices.number,
+		status: invoices.status,
+		clientId: invoices.clientId,
+		clientName,
+		currency: invoices.currency,
+		issueDate: invoices.issueDate,
+		dueDate: invoices.dueDate,
+		total: invoices.total,
+		amountPaid: invoices.amountPaid,
+		updatedAt: invoices.updatedAt,
+	};
 
 	return {
 		currencies,
 
-		dashboard({ currency: requested, fallback }: { currency?: string; fallback: string }) {
+		/**
+		 * Today and the business at a glance, across every currency: each total is split by
+		 * currency (never added up), lists hold invoices in any currency.
+		 */
+		dashboard({
+			fallback,
+			conversion,
+		}: {
+			fallback: string;
+			/** Adds every currency up in the workspace's; without it, each is kept apart. */
+			conversion?: ReportConversion | null;
+		}) {
 			const all = currencies();
-			const currency = pickCurrency(all, requested, fallback);
 			const date = today();
 			const year = date.slice(0, 4);
 			const month = date.slice(0, 7);
+			const lastMonth = lastMonths(date, 2)[0] ?? month;
+			const weekEnd = addDays(date, 7);
+			// Converted totals lead; currencies without a rate follow, most used first.
+			const target = conversion?.converter.target;
+			const order = target ? [target, ...all.filter((c) => c !== target)] : all;
+			const totals = (): CurrencyTotals => new CurrencyTotals(order, conversion);
 
 			const open = db
-				.select({
-					id: invoices.id,
-					number: invoices.number,
-					status: invoices.status,
-					clientId: invoices.clientId,
-					clientName,
-					currency: invoices.currency,
-					issueDate: invoices.issueDate,
-					dueDate: invoices.dueDate,
-					total: invoices.total,
-					amountPaid: invoices.amountPaid,
-					updatedAt: invoices.updatedAt,
-				})
+				.select(summary)
 				.from(invoices)
 				.leftJoin(clients, eq(invoices.clientId, clients.id))
-				.where(and(eq(invoices.status, "issued"), eq(invoices.currency, currency)))
-				.orderBy(asc(invoices.dueDate))
+				.where(eq(invoices.status, "issued"))
+				.orderBy(asc(invoices.dueDate), asc(invoices.number))
 				.all() satisfies InvoiceSummary[];
 
-			const outstanding = { amount: 0, count: 0 };
-			const overdue = { amount: 0, count: 0 };
+			// Open balances are worth what they'd fetch today.
+			const outstanding = totals();
+			const overdue = totals();
+			const dueSoonTotal = totals();
 			for (const invoice of open) {
 				const balance = invoice.total - invoice.amountPaid;
-				outstanding.amount += balance;
-				outstanding.count++;
-				if (invoice.dueDate < date) {
-					overdue.amount += balance;
-					overdue.count++;
-				}
+				outstanding.add(invoice.currency, balance, date);
+				if (invoice.dueDate < date) overdue.add(invoice.currency, balance, date);
+				else if (invoice.dueDate <= weekEnd) dueSoonTotal.add(invoice.currency, balance, date);
 			}
 
+			/** Payments in a range, each at its day's rate; the count is of invoices paid towards. */
+			const paymentsBetween = (from: string, to: string) =>
+				db
+					.select({
+						invoiceId: payments.invoiceId,
+						currency: invoices.currency,
+						date: payments.date,
+						amount: payments.amount,
+					})
+					.from(payments)
+					.innerJoin(invoices, eq(payments.invoiceId, invoices.id))
+					.where(and(gte(payments.date, from), lte(payments.date, to)))
+					.all();
+			const received = (from: string, to: string) => {
+				const result = totals();
+				const seen = new Set<string>();
+				for (const row of paymentsBetween(from, to)) {
+					result.add(row.currency, row.amount, row.date, seen.has(row.invoiceId) ? 0 : 1);
+					seen.add(row.invoiceId);
+				}
+				return result.toJSON();
+			};
+
+			/** Issued and paid invoices in a range of issue dates, each at its issue day's rate. */
+			const billedBetween = (from: string, to: string) =>
+				db
+					.select({
+						currency: invoices.currency,
+						issueDate: invoices.issueDate,
+						total: invoices.total,
+					})
+					.from(invoices)
+					.where(
+						and(
+							inArray(invoices.status, [...BILLED]),
+							gte(invoices.issueDate, from),
+							lte(invoices.issueDate, to),
+						),
+					)
+					.all();
+			const invoicedThisYear = totals();
+			for (const row of billedBetween(`${year}-01-01`, date)) {
+				invoicedThisYear.add(row.currency, row.total, row.issueDate);
+			}
+
+			// The last 12 months per currency shown: the workspace's (converted) and any without a rate.
 			const monthKeys = lastMonths(date, 12);
 			const first = `${monthKeys[0]}-01`;
-			const byMonth = new Map<string, MonthTotals>(
-				monthKeys.map((key) => [key, { month: key, invoiced: 0, received: 0 }]),
-			);
-			const invoicedRows = db
-				.select({
-					month: sql<string>`substr(${invoices.issueDate}, 1, 7)`,
-					amount: sql<number>`sum(${invoices.total})`,
-				})
-				.from(invoices)
-				.where(
-					and(
-						inArray(invoices.status, [...BILLED]),
-						eq(invoices.currency, currency),
-						gte(invoices.issueDate, first),
-						lte(invoices.issueDate, date),
-					),
-				)
-				.groupBy(sql`1`)
-				.all();
-			for (const row of invoicedRows) {
-				const entry = byMonth.get(row.month);
-				if (entry) entry.invoiced = row.amount;
+			const byCurrency = new Map<string, Map<string, MonthTotals>>();
+			const monthOf = (currency: string, key: string) => {
+				let months = byCurrency.get(currency);
+				if (!months) {
+					months = new Map(monthKeys.map((k) => [k, { month: k, invoiced: 0, received: 0 }]));
+					byCurrency.set(currency, months);
+				}
+				return months.get(key);
+			};
+			for (const row of billedBetween(first, date)) {
+				const money = counted(conversion, row.currency, row.total, row.issueDate);
+				const entry = monthOf(money.currency, row.issueDate.slice(0, 7));
+				if (entry) entry.invoiced += money.amount;
 			}
-			const receivedRows = db
-				.select({
-					month: sql<string>`substr(${payments.date}, 1, 7)`,
-					amount: sql<number>`sum(${payments.amount})`,
-				})
-				.from(payments)
-				.innerJoin(invoices, eq(payments.invoiceId, invoices.id))
-				.where(
-					and(eq(invoices.currency, currency), gte(payments.date, first), lte(payments.date, date)),
-				)
-				.groupBy(sql`1`)
-				.all();
-			for (const row of receivedRows) {
-				const entry = byMonth.get(row.month);
-				if (entry) entry.received = row.amount;
+			for (const row of paymentsBetween(first, date)) {
+				const money = counted(conversion, row.currency, row.amount, row.date);
+				const entry = monthOf(money.currency, row.date.slice(0, 7));
+				if (entry) entry.received += money.amount;
 			}
+			const rank = (currency: string) => {
+				const index = order.indexOf(currency);
+				return index === -1 ? order.length : index;
+			};
 
 			const drafts = db
 				.select({ n: sql<number>`count(*)` })
 				.from(invoices)
 				.where(eq(invoices.status, "draft"))
 				.get();
+			const recentDrafts = db
+				.select(summary)
+				.from(invoices)
+				.leftJoin(clients, eq(invoices.clientId, clients.id))
+				.where(eq(invoices.status, "draft"))
+				.orderBy(desc(invoices.updatedAt))
+				.limit(3)
+				.all() satisfies InvoiceSummary[];
+
+			const activity: ActivityEntry[] = db
+				.select({
+					id: invoiceEvents.id,
+					invoiceId: invoiceEvents.invoiceId,
+					type: invoiceEvents.type,
+					payload: invoiceEvents.payload,
+					createdAt: invoiceEvents.createdAt,
+					number: invoices.number,
+					clientName,
+					currency: invoices.currency,
+				})
+				.from(invoiceEvents)
+				.innerJoin(invoices, eq(invoiceEvents.invoiceId, invoices.id))
+				.leftJoin(clients, eq(invoices.clientId, clients.id))
+				.where(inArray(invoiceEvents.type, [...FEED_EVENTS]))
+				.orderBy(desc(invoiceEvents.createdAt), desc(invoiceEvents.id))
+				.limit(8)
+				.all()
+				.map((row) => ({ ...row, type: row.type as ActivityEntry["type"] }));
 
 			return {
-				currency,
+				currency: target ?? all[0] ?? fallback,
 				currencies: all,
-				outstanding,
-				overdue,
-				receivedThisMonth: receivedBetween(currency, `${month}-01`, `${month}-31`).amount,
-				receivedThisYear: receivedBetween(currency, `${year}-01-01`, `${year}-12-31`).amount,
-				months: [...byMonth.values()],
+				conversion: conversion?.info ?? null,
+				outstanding: outstanding.toJSON(),
+				overdue: overdue.toJSON(),
+				receivedToday: received(date, date),
+				receivedThisMonth: received(`${month}-01`, `${month}-31`),
+				receivedLastMonth: received(`${lastMonth}-01`, `${lastMonth}-31`),
+				receivedThisYear: received(`${year}-01-01`, `${year}-12-31`),
+				invoicedThisYear: invoicedThisYear.toJSON(),
+				months: [...byCurrency]
+					.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+					.map(([currency, months]) => ({ currency, months: [...months.values()] })),
 				overdueInvoices: open.filter((invoice) => invoice.dueDate < date).slice(0, 5),
+				dueSoon: open
+					.filter((invoice) => invoice.dueDate >= date && invoice.dueDate <= weekEnd)
+					.slice(0, 5),
+				dueSoonTotal: dueSoonTotal.toJSON(),
 				draftCount: drafts?.n ?? 0,
+				drafts: recentDrafts,
+				activity,
+				today: date,
 			} satisfies DashboardReport;
 		},
 
+		/**
+		 * A period's figures. With a conversion and no currency asked for: every currency, added
+		 * up in the workspace's (invoices at their issue day's rate, payments at theirs, open
+		 * balances at today's). Otherwise one currency as it was invoiced.
+		 */
 		period({
 			currency: requested,
 			fallback,
 			from,
 			to,
+			conversion,
 		}: {
 			currency?: string;
 			fallback: string;
 			from: string;
 			to: string;
+			conversion?: ReportConversion | null;
 		}): PeriodReport {
 			const all = currencies();
-			const currency = pickCurrency(all, requested, fallback);
+			const converting = requested === undefined && conversion ? conversion : null;
+			const currency = converting
+				? converting.converter.target
+				: pickCurrency(all, requested, fallback);
+			const date = today();
+			/** Currencies left out of a converted report for want of a rate. */
+			const skipped = new Set<string>();
+			const inCurrency = (amount: number, from: string, on: string): number | null => {
+				if (!converting) return amount;
+				const value = converting.converter.convert(amount, from, on);
+				if (value === null) skipped.add(from);
+				return value;
+			};
 
 			const billed = db
 				.select({
 					id: invoices.id,
 					clientId: invoices.clientId,
 					clientName,
+					currency: invoices.currency,
+					issueDate: invoices.issueDate,
 					total: invoices.total,
 					amountPaid: invoices.amountPaid,
 					subtotal: invoices.subtotal,
@@ -194,7 +372,7 @@ export function reportRepository(ctx: RepositoryContext) {
 				.where(
 					and(
 						inArray(invoices.status, [...BILLED]),
-						eq(invoices.currency, currency),
+						converting ? undefined : eq(invoices.currency, currency),
 						gte(invoices.issueDate, from),
 						lte(invoices.issueDate, to),
 					),
@@ -224,18 +402,25 @@ export function reportRepository(ctx: RepositoryContext) {
 			const invoiced = { amount: 0, count: 0 };
 			let taxTotal = 0;
 			for (const invoice of billed) {
-				invoiced.amount += invoice.total;
+				const total = inCurrency(invoice.total, invoice.currency, invoice.issueDate);
+				if (total === null) continue;
+				// Same currency and day as the total, so these convert too.
+				const at = (amount: number) =>
+					inCurrency(amount, invoice.currency, invoice.issueDate) ?? amount;
+				invoiced.amount += total;
 				invoiced.count++;
-				taxTotal += invoice.taxTotal;
+				taxTotal += at(invoice.taxTotal);
 				const entry = clientEntry(invoice.clientId, invoice.clientName);
 				entry.invoiceCount++;
-				entry.invoiced += invoice.total;
-				entry.outstanding += invoice.total - invoice.amountPaid;
+				entry.invoiced += total;
+				entry.outstanding +=
+					inCurrency(invoice.total - invoice.amountPaid, invoice.currency, date) ?? 0;
 				// Untaxed lines aren't stored per rate; they're the net the taxed bases don't cover.
 				const taxedBase = invoice.taxes.reduce((sum, tax) => sum + tax.base, 0);
 				const untaxed = invoice.subtotal - invoice.discountTotal - taxedBase;
-				const rates =
-					untaxed !== 0 ? [...invoice.taxes, { rate: 0, base: untaxed, amount: 0 }] : invoice.taxes;
+				const rates = (
+					untaxed !== 0 ? [...invoice.taxes, { rate: 0, base: untaxed, amount: 0 }] : invoice.taxes
+				).map((tax) => ({ rate: tax.rate, base: at(tax.base), amount: at(tax.amount) }));
 				for (const tax of rates) {
 					const row = byRate.get(tax.rate) ?? {
 						rate: tax.rate,
@@ -255,26 +440,36 @@ export function reportRepository(ctx: RepositoryContext) {
 					invoiceId: payments.invoiceId,
 					clientId: invoices.clientId,
 					clientName,
+					currency: invoices.currency,
+					date: payments.date,
 					amount: payments.amount,
 				})
 				.from(payments)
 				.innerJoin(invoices, eq(payments.invoiceId, invoices.id))
 				.leftJoin(clients, eq(invoices.clientId, clients.id))
 				.where(
-					and(eq(invoices.currency, currency), gte(payments.date, from), lte(payments.date, to)),
+					and(
+						converting ? undefined : eq(invoices.currency, currency),
+						gte(payments.date, from),
+						lte(payments.date, to),
+					),
 				)
 				.all();
 			const paidInvoices = new Set<string>();
 			let receivedAmount = 0;
 			for (const payment of paid) {
-				receivedAmount += payment.amount;
+				const amount = inCurrency(payment.amount, payment.currency, payment.date);
+				if (amount === null) continue;
+				receivedAmount += amount;
 				paidInvoices.add(payment.invoiceId);
-				clientEntry(payment.clientId, payment.clientName).received += payment.amount;
+				clientEntry(payment.clientId, payment.clientName).received += amount;
 			}
 
 			return {
 				currency,
 				currencies: all,
+				conversion: converting?.info ?? null,
+				unconverted: [...skipped].sort(),
 				from,
 				to,
 				invoiced,

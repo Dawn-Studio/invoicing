@@ -1,5 +1,6 @@
 import type { BusinessProfile, Client, InvoiceItem, PaymentAccount } from "./entities";
 import { DomainError } from "./errors";
+import { type InvoiceLocale, resolveInvoiceLocale } from "./locale";
 import type { Address, Branding, PaymentDetail } from "./schemas";
 import { computeTotals, type Discount, type TaxTotal } from "./totals";
 
@@ -16,6 +17,11 @@ export interface InvoiceSnapshot {
 	issueDate: string;
 	dueDate: string;
 	currency: string;
+	/**
+	 * Language and number/date format the invoice is printed in. Missing in snapshots
+	 * issued before invoices had a language; read it with `snapshotLocale`.
+	 */
+	locale?: InvoiceLocale;
 	issuer: {
 		name: string;
 		legalName: string;
@@ -116,6 +122,7 @@ export function previewSnapshot(input: SnapshotInput): InvoiceSnapshot {
 		issueDate: input.issueDate,
 		dueDate: input.dueDate,
 		currency: input.currency,
+		locale: client?.invoiceLocale ?? profile.invoiceLocale,
 		issuer: {
 			name: profile.name,
 			legalName: profile.legalName,
@@ -166,6 +173,10 @@ export function previewSnapshot(input: SnapshotInput): InvoiceSnapshot {
 		branding: { ...profile.branding },
 	};
 }
+
+/** The locale an issued (or previewed) invoice prints in, including older snapshots. */
+export const snapshotLocale = (snapshot: InvoiceSnapshot): InvoiceLocale =>
+	resolveInvoiceLocale(snapshot.locale);
 
 const emptyAddress = (): Address => ({
 	line1: "",

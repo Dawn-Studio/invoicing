@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Conversion } from "./exchange";
 import type {
 	catalogItemInputSchema,
 	clientInputSchema,
@@ -104,6 +105,8 @@ export const INVOICE_EVENT_TYPES = [
 	"voided",
 	"exported",
 	"sent",
+	"paymentLinkCreated",
+	"paymentLinkDeactivated",
 ] as const;
 export type InvoiceEventType = (typeof INVOICE_EVENT_TYPES)[number];
 
@@ -118,7 +121,54 @@ export interface InvoiceEvent {
 export interface Payment extends z.output<typeof paymentInputSchema> {
 	id: string;
 	invoiceId: string;
+	/** Set for payments a provider reported (e.g. "stripe:cs_…"), so they're recorded once. */
+	reference: string | null;
 	createdAt: number;
+}
+
+/** "error" = the last check or use failed; the message says why. */
+export type ConnectionStatus = "connected" | "error";
+
+/**
+ * A connected integration (an email service, Stripe, Slack) in a workspace. The secrets (API
+ * keys, passwords, tokens) are not here: they stay in this computer's keychain, under
+ * `secretRef`.
+ */
+export interface IntegrationConnection {
+	id: string;
+	/** Provider id, e.g. "smtp", "resend", "stripe", "slack". */
+	provider: string;
+	label: string;
+	/** Non-secret settings, shaped by the provider. */
+	config: Record<string, unknown>;
+	secretRef: string;
+	status: ConnectionStatus;
+	statusMessage: string;
+	lastCheckedAt: number | null;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export const PAYMENT_LINK_STATUSES = ["active", "paid", "inactive"] as const;
+export type PaymentLinkStatus = (typeof PAYMENT_LINK_STATUSES)[number];
+
+/** A link where the client can pay an invoice online (a Stripe payment link). */
+export interface PaymentLink {
+	id: string;
+	invoiceId: string;
+	/** Null once the connection that made it is removed. */
+	connectionId: string | null;
+	provider: string;
+	/** The provider's id for the link. */
+	externalId: string;
+	url: string;
+	/** Minor units of `currency`: the balance when the link was made. */
+	amount: number;
+	currency: string;
+	status: PaymentLinkStatus;
+	lastCheckedAt: number | null;
+	createdAt: number;
+	updatedAt: number;
 }
 
 /** Totals for one client in one currency. Drafts and void invoices are not counted. */
@@ -163,19 +213,63 @@ export interface MonthTotals {
 }
 
 /** Dashboard figures for one currency. */
-export interface DashboardReport {
+/** Money in one currency. */
+export interface CurrencyAmount {
 	currency: string;
-	/** Currencies with issued invoices, most used first; the switcher's options. */
+	amount: number;
+}
+
+/**
+ * A total kept per currency (money in different currencies is never added up), most used
+ * currency first, with currencies that come to nothing left out; and how many invoices it covers.
+ */
+export interface MoneyTotal {
+	amounts: CurrencyAmount[];
+	count: number;
+}
+
+/** The dashboard: today and the business at a glance, across every currency. */
+export interface DashboardReport {
+	/**
+	 * What totals lead with: the workspace's currency when converting, else the most used
+	 * one (else the profile's). A zero is shown in it.
+	 */
+	currency: string;
+	/** Set when totals were converted into `currency`; null when each currency stands apart. */
+	conversion: Conversion | null;
+	/** Currencies with issued invoices, most used first. */
 	currencies: string[];
-	outstanding: AmountCount;
-	overdue: AmountCount;
-	receivedThisMonth: number;
-	receivedThisYear: number;
-	/** The last 12 months, oldest first, including the current one. */
-	months: MonthTotals[];
-	/** Overdue invoices, longest overdue first. */
+	outstanding: MoneyTotal;
+	overdue: MoneyTotal;
+	/** Payments dated today, this month, last month and this year. */
+	receivedToday: MoneyTotal;
+	receivedThisMonth: MoneyTotal;
+	receivedLastMonth: MoneyTotal;
+	receivedThisYear: MoneyTotal;
+	/** Issued this year (void excluded), by issue date. */
+	invoicedThisYear: MoneyTotal;
+	/** The last 12 months per currency (oldest first, including the current one), in `currencies` order. */
+	months: { currency: string; months: MonthTotals[] }[];
+	/** Overdue invoices in any currency, longest overdue first (at most 5). */
 	overdueInvoices: InvoiceSummary[];
+	/** Open invoices due today or in the next 7 days, soonest first (at most 5). */
+	dueSoon: InvoiceSummary[];
+	/** All of them, not just the five listed. */
+	dueSoonTotal: MoneyTotal;
 	draftCount: number;
+	/** Drafts, most recently edited first (at most 3). */
+	drafts: InvoiceSummary[];
+	/** What last happened to invoices, newest first (at most 8). */
+	activity: ActivityEntry[];
+	/** The day the figures are for (ISO), so "today" means the same thing everywhere. */
+	today: string;
+}
+
+/** An invoice event with enough of its invoice to show it in a feed. */
+export interface ActivityEntry extends InvoiceEvent {
+	number: string | null;
+	clientName: string | null;
+	currency: string;
 }
 
 export interface ClientRevenue {
@@ -199,6 +293,10 @@ export interface TaxSummaryRow {
 export interface PeriodReport {
 	currency: string;
 	currencies: string[];
+	/** Set when every currency was converted into `currency`; null for one currency as invoiced. */
+	conversion: Conversion | null;
+	/** Currencies left out of a converted report for want of an exchange rate. */
+	unconverted: string[];
 	from: string;
 	to: string;
 	invoiced: AmountCount;

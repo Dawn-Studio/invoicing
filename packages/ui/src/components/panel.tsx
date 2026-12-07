@@ -23,7 +23,7 @@ function PanelTitle({ className, ...props }: React.ComponentProps<"h2">) {
 	return (
 		<h2
 			data-slot="panel-title"
-			className={cn("text-[0.9375rem] font-medium text-foreground", className)}
+			className={cn("text-sm font-semibold text-foreground", className)}
 			{...props}
 		/>
 	);
@@ -44,10 +44,7 @@ function PanelBody({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="panel-body"
-			className={cn(
-				"flex-1 rounded-lg border bg-panel px-5 py-4 shadow-[0_1px_2px_rgb(0_0_0/0.03)] dark:shadow-none",
-				className,
-			)}
+			className={cn("flex-1 rounded-xl border bg-panel px-5 py-4", className)}
 			{...props}
 		/>
 	);

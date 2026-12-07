@@ -1,4 +1,4 @@
-import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
+import type { ChatTransport, FileUIPart, UIMessage, UIMessageChunk } from "ai";
 import { useSyncExternalStore } from "react";
 import type { AssistantScreen } from "../../../shared/api";
 import type { AssistantProvider, Mention } from "../../../shared/contract";
@@ -51,9 +51,19 @@ export class IpcChatTransport implements ChatTransport<AssistantMessage> {
 	}
 }
 
-/* The panel: open or closed, and a prompt waiting to be sent (from ⌘K or a suggestion). */
-type PanelState = { open: boolean; draft: string | null };
-let state: PanelState = { open: false, draft: null };
+/** What a prompt box hands the conversation: text, stored attachments and mentioned records. */
+export interface ComposedMessage {
+	text: string;
+	files: FileUIPart[];
+	mentions: Mention[];
+}
+
+/*
+ * The panel on the right: open or closed, a prompt waiting in its box (from ⌘K or a
+ * suggestion), and a message to send as soon as it can (typed into the pill at the bottom).
+ */
+type PanelState = { open: boolean; draft: string | null; pending: ComposedMessage | null };
+let state: PanelState = { open: false, draft: null, pending: null };
 const listeners = new Set<() => void>();
 const emit = (next: Partial<PanelState>) => {
 	state = { ...state, ...next };
@@ -61,15 +71,23 @@ const emit = (next: Partial<PanelState>) => {
 };
 
 export const assistantPanel = {
-	toggle: () => emit({ open: !state.open }),
+	toggle: () => emit(state.open ? { open: false, pending: null } : { open: true }),
 	show: (draft?: string) => emit({ open: true, draft: draft ?? state.draft }),
-	hide: () => emit({ open: false }),
-	/** Puts a prompt in whichever box is showing (Home's or the panel's) without opening anything. */
+	hide: () => emit({ open: false, pending: null }),
+	/** Opens the panel on a new conversation that starts with this message. */
+	send: (message: ComposedMessage) => emit({ open: true, pending: message }),
+	/** Puts a prompt in the panel's box without opening or closing it. */
 	prefill: (draft: string) => emit({ draft }),
 	takeDraft: () => {
 		const { draft } = state;
 		if (draft !== null) state = { ...state, draft: null };
 		return draft;
+	},
+	/** The message from the pill, once; null if there's none. */
+	takePending: () => {
+		const { pending } = state;
+		if (pending !== null) state = { ...state, pending: null };
+		return pending;
 	},
 };
 

@@ -1,4 +1,4 @@
-import { date, money } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -24,6 +24,7 @@ export function GeometricTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date, money } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="overflow-hidden px-14 py-14">
 			<div
@@ -48,20 +49,20 @@ export function GeometricTemplate({
 					draft={draft}
 					className="max-h-12 max-w-[200px]"
 				/>
-				<h1 className="mt-12 text-[44px] leading-none font-semibold tracking-tight">Invoice</h1>
+				<h1 className="mt-12 text-[44px] leading-none font-semibold tracking-tight">{t.invoice}</h1>
 				<div className="mt-2 font-mono text-[12px] text-neutral-500">
 					<InvoiceNumber invoice={invoice} draft={draft} />
 				</div>
 			</header>
 			<section className="relative mt-10 grid grid-cols-[1fr_1fr_auto] gap-8">
-				<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
+				<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
 				<div className="flex flex-col gap-3">
-					<Fact label="Issued">{date(invoice.issueDate)}</Fact>
-					<Fact label="Due">{date(invoice.dueDate)}</Fact>
+					<Fact label={t.issued}>{date(invoice.issueDate)}</Fact>
+					<Fact label={t.due}>{date(invoice.dueDate)}</Fact>
 				</div>
 				<div className="rounded-2xl px-5 py-4" style={{ backgroundColor: tint(accent, 0.1) }}>
 					<div className="text-[11px] font-medium tracking-wider text-neutral-500 uppercase">
-						Amount due
+						{t.amountDue}
 					</div>
 					<div
 						className="mt-1 text-[22px] font-semibold tabular-nums"
@@ -82,7 +83,7 @@ export function GeometricTemplate({
 				/>
 			</div>
 			<section className="relative mt-6 flex justify-between gap-8">
-				<Party label="From" party={invoice.issuer} />
+				<Party label={t.from} party={invoice.issuer} />
 				<Totals invoice={invoice} accent={accent} filled />
 			</section>
 			<Closing invoice={invoice} draft={draft} branding={branding} className="relative" />

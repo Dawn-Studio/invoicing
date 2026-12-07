@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { date } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	accentInk,
 	Closing,
@@ -27,6 +27,7 @@ function Card({ children, className = "" }: { children: ReactNode; className?: s
 export function BoxedTemplate({ invoice, logoSrc, draft = false, stamp, branding }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t, date } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="gap-4 px-12 py-12">
 			<Card className="flex items-center justify-between gap-6">
@@ -41,7 +42,7 @@ export function BoxedTemplate({ invoice, logoSrc, draft = false, stamp, branding
 						className="rounded-md px-2 py-1 text-[11px] font-semibold tracking-wider uppercase"
 						style={{ backgroundColor: tint(accent, 0.12), color: accentInk(accent) }}
 					>
-						Invoice
+						{t.invoice}
 					</span>
 					<div className="mt-2 text-[16px] font-semibold">
 						<InvoiceNumber invoice={invoice} draft={draft} />
@@ -50,14 +51,14 @@ export function BoxedTemplate({ invoice, logoSrc, draft = false, stamp, branding
 			</Card>
 			<div className="grid grid-cols-[1fr_1fr_auto] gap-4">
 				<Card>
-					<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
+					<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
 				</Card>
 				<Card>
-					<Party label="From" party={invoice.issuer} />
+					<Party label={t.from} party={invoice.issuer} />
 				</Card>
 				<Card className="flex flex-col gap-3">
-					<Fact label="Issued">{date(invoice.issueDate)}</Fact>
-					<Fact label="Due">{date(invoice.dueDate)}</Fact>
+					<Fact label={t.issued}>{date(invoice.issueDate)}</Fact>
+					<Fact label={t.due}>{date(invoice.dueDate)}</Fact>
 				</Card>
 			</div>
 			<Card className="bg-white">

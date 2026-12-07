@@ -19,7 +19,7 @@ const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
  * app's own colour tokens), and is remembered for your next visit.
  */
 export function PalettePicker() {
-	const [palette, setCurrent] = useState<Palette>("lime");
+	const [palette, setCurrent] = useState<Palette>("violet");
 	const [theme, setCurrentTheme] = useState<Theme>("system");
 	const [changed, setChanged] = useState(false);
 

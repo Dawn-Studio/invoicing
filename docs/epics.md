@@ -2,7 +2,7 @@
 
 The product definition behind `PLAN.md`. Epics are the units that go into Linear (project **Invoicing**). Each epic lists its features; each feature becomes an issue under the epic.
 
-_Last updated 2026-11-20._
+_Last updated 2026-11-23._
 
 Status: ✅ done · 🟡 partly done · ⬜ not started · 🔮 later (needs a signed app, a backend or a decision) · ❌ not possible
 
@@ -163,14 +163,22 @@ Astro site in `apps/web`, sharing the app's design tokens and motion presets fro
 - ✅ Changelog page from Markdown entries (`src/content/changelog`)
 - ⬜ Domain: `invoicing.dawn.studio` is a placeholder until decided; hosting not set up (repo is `Dawn-Studio/invoicing`)
 
-### E13 · Integrations 🔮
+### E13 · Integrations 🟡
 
-Not in current scope; the architecture leaves room (event log, main-process side effects, snapshots).
+Send invoices and take card payments without leaving the app. Providers live in `packages/integrations` behind one interface (`IntegrationProvider`: `test`, `deliver`, `destinations`, `createPaymentLink`, `syncPaymentStatus`, `deactivatePaymentLink`); capabilities, not provider names, drive the UI. Paste-a-key auth, no backend.
 
-- 🔮 Integration framework: provider interface, connections, secrets in OS keychain
-- 🔮 Email delivery (SMTP + one email API)
-- 🔮 Stripe payment links + payment status sync
-- 🔮 Slack delivery (channel/DM, PDF upload)
+- ✅ Integration framework: provider interface and registry, connections per workspace (`integration_connections`, migration 0005) holding only non-secret settings; keys and tokens in the OS keychain (`integration-secrets.bin`, safeStorage), never in workspace files or backups, so a restored workspace asks for them again. Settings → Integrations builds each connect form from the provider's fields, checks the key before saving, and shows status (connected, error with the reason, key missing). All provider calls run in main; a bad key or missing permission marks the connection with the reason
+- ✅ Email delivery: SMTP (nodemailer; STARTTLS/TLS, app-password hints) and Resend (API key; checks the sending domain is verified, accepts sending-only keys). Plain text with the PDF attached, From name defaults to the business
+- ✅ "Sign in with …" instead of pasted keys (OAuth with PKCE and a loopback redirect, public clients, no backend): Slack (a user token, so invoices are posted as the person who signed in; desktop sign-ins can't get bot scopes) and Resend (`emails:send` only, the client id is a metadata document on the website), plus two new email providers that only sign in, Gmail (Gmail API, `gmail.send`) and Outlook (Microsoft Graph, `Mail.Send`). Refresh tokens are kept beside the access token in the keychain, and the access token is refreshed before use, one refresh at a time because they rotate. An ended sign-in shows "Reconnect"; disconnecting revokes the grant. A pasted key still works for Slack and Resend. Client ids go in `packages/integrations/src/oauth-clients.ts`, with registration steps in `docs/integrations-oauth.md`
+- ⬜ Register the Slack app, the Google project (and get `gmail.send` verified), the Microsoft app, and publish the Resend client document; until then those sign-ins aren't offered
+- ✅ Send dialog "Send with": a connected email service, Slack, or the user's own email app as before; remembers the last method and Slack destination per workspace. Sends land in the activity as "Sent to … via Resend"
+- ✅ Stripe payment links: restricted key (Products, Prices, Payment Links: Write; Checkout Sessions: Read); a one-payment link for the open balance (`payment_links`); "Payment link" panel on open invoices (create, copy, open, check, switch off) and an "Add a payment link" switch in the Send dialog. `{invoice.paymentLink}` in email and Slack templates; lines using it are left out when there's no link. Copy summary includes it
+- ✅ Payment status sync (pulled; no webhooks without a backend): 10 s after launch, every 15 minutes, when the invoice is opened, and right after a payment or void. Paid Checkout Sessions become payments (method "Stripe", recorded once by reference, capped at the balance) and mark the invoice paid; a toast says so. Links are switched off when the invoice is paid another way, voided, or its balance changes
+- ✅ Slack delivery: bot token of the user's own Slack app (scopes in the connect dialog); channels the app is in and people (DM via `conversations.open`); PDF uploaded with the external upload flow and shared with the message. Slack message templates in Settings → Messages
+- ✅ Tests: providers against a stubbed `fetch`, repositories, and the main-process runtime (connect, link reuse, paid/void/stale-balance sync, broken key, missing key)
+- ⬜ Verify against the live services (built from the API docs; tested end to end only against stand-ins)
+- 🔮 Stripe sign-in (its OAuth exchange needs our platform's secret key) and real-time payment status: need a small token-exchange/webhook backend
+- 🔮 "Pay online" link printed on the PDF (issued invoices render from their frozen snapshot)
 
 ### E14 · More document types 🔮
 
@@ -219,12 +227,12 @@ Describe the work, drop in a timesheet or a screenshot of an old invoice, mentio
 
 **Where it lives**
 
-- ✅ Home (`/home`): the workspace's logo, "What are we invoicing today?", a large prompt and three compact suggestions, over a slow aurora in the palette's colours (dot grid, grain, reduced-motion aware), a greeting, and chips for what needs attention (outstanding, overdue, drafts) that fill in a prompt; the conversation then continues full width. Not connected: connect buttons and quick links instead
-- ✅ Start screen setting (Settings → Appearance, per computer): Home (default), Dashboard, Invoices, Clients or Reports opens on launch; Dashboard moved to `/dashboard`, Home is in the sidebar, ⌘K, View menu (⌘0) and G H
-- ✅ A panel on the right of every other screen: ⌘J, the sidebar button, View → Assistant, and "Ask the assistant" in ⌘K (with the typed text)
+- ✅ A prompt pill floating at the bottom of every screen: one round line with rotating hints ("Who owes me money?") and an accent light orbiting its edge. Typing grows it wider and taller, squares its corners to the prompt box's and brings in the toolbar (attach, @, model, approval mode). Sending opens the panel on the right on a new conversation with that message, and the pill steps aside (off towards the panel) until the panel closes. Hidden when the assistant is off in the workspace. Reduced motion respected
+- ✅ A panel on the right: ⌘J, the pill's panel button, the sidebar button, View → Assistant, and "Ask the assistant" in ⌘K (with the typed text). Before the first message: the workspace's mark, "What are we invoicing today?", chips for what needs attention (outstanding, overdue, drafts) and three suggestions
+- ✅ Start screen setting (Settings → Appearance, per computer): Dashboard (default), Invoices, Clients or Reports opens on launch. The full-screen Home was removed
 - ✅ Settings → Assistant: providers, model, per-workspace switch, delete conversations
 - ⬜ Landing page: mention the assistant and keep "local-first" honest (the provider is the one place data goes, by choice)
 
 ## Suggested order
 
-E3 → E4 → E5 → E6 → E7 → E8 → E9 → E10 (polish alongside) → E11 → E12 → E15 (AI: connections and architecture → prompt input → read tools → write tools with approval → file extraction → panel and entry points). E13 and E14 later.
+E3 → E4 → E5 → E6 → E7 → E8 → E9 → E10 (polish alongside) → E11 → E12 → E15 (AI: connections and architecture → prompt input → read tools → write tools with approval → file extraction → panel and entry points). E13 (integrations: framework → email → Stripe → Slack). E14 later.

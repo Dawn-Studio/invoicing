@@ -1,4 +1,6 @@
 import {
+	type ChatTemplates,
+	DEFAULT_CHAT_TEMPLATES,
 	DEFAULT_EMAIL_TEMPLATES,
 	EMAIL_VARIABLES,
 	type EmailTemplate,
@@ -20,6 +22,7 @@ import { cn } from "@dawnstudio/ui/lib/utils";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { showSaveError } from "../../lib/forms";
+import { useConnections } from "../../lib/integrations";
 import { useRpcMutation, useRpcQuery } from "../../lib/queries";
 
 /** Settings: the text used when sending invoices and payment reminders. */
@@ -55,39 +58,9 @@ function EmailForm({ saved }: { saved: EmailTemplates }) {
 				<PanelLabel>{dirty ? "Unsaved" : "Used by Send"}</PanelLabel>
 			</PanelHeader>
 			<PanelBody className="flex flex-col gap-5">
-				<div className="flex w-fit rounded-md border p-0.5">
-					{(
-						[
-							["invoice", "Invoice"],
-							["reminder", "Payment reminder"],
-						] as const
-					).map(([value, label]) => (
-						<button
-							key={value}
-							type="button"
-							aria-pressed={tab === value}
-							onClick={() => setTab(value)}
-							className={cn(
-								"h-7 rounded-[5px] px-3 text-sm text-muted-foreground transition-colors",
-								tab === value && "bg-accent font-medium text-foreground",
-							)}
-						>
-							{label}
-						</button>
-					))}
-				</div>
+				<TemplateTabs tab={tab} onChange={setTab} />
 				<TemplateFields template={current} onChange={set} />
-				<p className="text-sm text-muted-foreground">
-					Variables:{" "}
-					{EMAIL_VARIABLES.map((variable, index) => (
-						<span key={variable}>
-							<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
-								{`{${variable}}`}
-							</code>
-							{index < EMAIL_VARIABLES.length - 1 ? " " : ""}
-						</span>
-					))}
-				</p>
+				<VariableList />
 				<div className="flex justify-end gap-2">
 					{!isDefault ? (
 						<Button type="button" variant="ghost" onClick={() => set(DEFAULT_EMAIL_TEMPLATES[tab])}>
@@ -134,5 +107,122 @@ function TemplateFields({
 				/>
 			</Field>
 		</>
+	);
+}
+
+type TemplateKind = "invoice" | "reminder";
+
+function TemplateTabs({
+	tab,
+	onChange,
+}: {
+	tab: TemplateKind;
+	onChange: (tab: TemplateKind) => void;
+}) {
+	return (
+		<div className="flex w-fit rounded-md border p-0.5">
+			{(
+				[
+					["invoice", "Invoice"],
+					["reminder", "Payment reminder"],
+				] as const
+			).map(([value, label]) => (
+				<button
+					key={value}
+					type="button"
+					aria-pressed={tab === value}
+					onClick={() => onChange(value)}
+					className={cn(
+						"h-7 rounded-[5px] px-3 text-sm text-muted-foreground transition-colors",
+						tab === value && "bg-accent font-medium text-foreground",
+					)}
+				>
+					{label}
+				</button>
+			))}
+		</div>
+	);
+}
+
+function VariableList() {
+	return (
+		<p className="text-sm text-muted-foreground">
+			Variables:{" "}
+			{EMAIL_VARIABLES.map((variable, index) => (
+				<span key={variable}>
+					<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
+						{`{${variable}}`}
+					</code>
+					{index < EMAIL_VARIABLES.length - 1 ? " " : ""}
+				</span>
+			))}
+			. A line with <code className="font-mono text-xs">{"{invoice.paymentLink}"}</code> is left out
+			when the invoice has no payment link.
+		</p>
+	);
+}
+
+/** Settings: the Slack message text, once a Slack connection exists. */
+export function ChatPanel() {
+	const { data: connections = [] } = useConnections();
+	const { data } = useRpcQuery("chatTemplates.get");
+	if (!data || !connections.some((connection) => connection.deliveryKind === "chat")) return null;
+	return <ChatForm key={JSON.stringify(data)} saved={data} />;
+}
+
+function ChatForm({ saved }: { saved: ChatTemplates }) {
+	const [templates, setTemplates] = useState(saved);
+	const [tab, setTab] = useState<TemplateKind>("invoice");
+	const save = useRpcMutation("chatTemplates.save", ["chatTemplates"]);
+	const bodyId = useId();
+	const dirty = JSON.stringify(templates) !== JSON.stringify(saved);
+	const current = templates[tab];
+	const isDefault = current.body === DEFAULT_CHAT_TEMPLATES[tab].body;
+	const setBody = (body: string) => setTemplates((all) => ({ ...all, [tab]: { body } }));
+
+	const onSave = async () => {
+		try {
+			await save.mutateAsync(templates);
+			toast.success("Slack messages saved");
+		} catch (error) {
+			showSaveError(error);
+		}
+	};
+
+	return (
+		<Panel>
+			<PanelHeader>
+				<PanelTitle>Slack</PanelTitle>
+				<PanelLabel>{dirty ? "Unsaved" : "Posted with the PDF"}</PanelLabel>
+			</PanelHeader>
+			<PanelBody className="flex flex-col gap-5">
+				<TemplateTabs tab={tab} onChange={setTab} />
+				<Field>
+					<FieldLabel htmlFor={bodyId}>Message</FieldLabel>
+					<Textarea
+						id={bodyId}
+						value={current.body}
+						onChange={(event) => setBody(event.target.value)}
+						rows={5}
+					/>
+				</Field>
+				<VariableList />
+				<div className="flex justify-end gap-2">
+					{!isDefault ? (
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={() => setBody(DEFAULT_CHAT_TEMPLATES[tab].body)}
+						>
+							Use default text
+						</Button>
+					) : null}
+					<Button type="button" onClick={onSave} disabled={!dirty || save.isPending}>
+						{save.isPending ? <Spinner /> : null}
+						Save messages
+					</Button>
+				</div>
+			</PanelBody>
+		</Panel>
 	);
 }

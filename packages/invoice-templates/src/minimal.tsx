@@ -1,3 +1,4 @@
+import { useInvoiceLocale } from "./i18n";
 import { Closing, Dates, ItemsTable, Logo, Party, placeholderFor, Sheet, Totals } from "./parts";
 import type { TemplateProps } from "./types";
 
@@ -11,6 +12,7 @@ export function MinimalTemplate({
 }: TemplateProps) {
 	const accent = branding.accentColor;
 	const placeholder = placeholderFor(draft);
+	const { t } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp} className="px-16 py-16">
 			<header
@@ -27,15 +29,15 @@ export function MinimalTemplate({
 
 			<div className="mt-14 h-px w-16" style={{ backgroundColor: accent }} />
 			<h1 className="mt-6 text-[32px] leading-none font-light tracking-tight">
-				Invoice{" "}
+				{t.invoice}{" "}
 				<span className="text-neutral-400">
 					{invoice.number || placeholder("number assigned on issue")}
 				</span>
 			</h1>
 
 			<section className="mt-12 grid grid-cols-2 gap-10">
-				<Party label="Billed to" party={invoice.client} empty={placeholder("Choose a client")} />
-				<Party label="From" party={invoice.issuer} />
+				<Party label={t.billedTo} party={invoice.client} empty={placeholder("Choose a client")} />
+				<Party label={t.from} party={invoice.issuer} />
 			</section>
 
 			<div className="mt-12">

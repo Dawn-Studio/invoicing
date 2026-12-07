@@ -45,6 +45,8 @@ export interface LoopbackOptions {
 	host: "127.0.0.1" | "localhost";
 	/** Tried first; any free port otherwise. */
 	preferredPort?: number;
+	/** Fail instead of moving to another port (the service matches the redirect exactly). */
+	strictPort?: boolean;
 	/** Builds the provider URL to open, given the exact redirect URI. */
 	authorizeUrl: (redirectUri: string) => string;
 	timeoutMs?: number;
@@ -55,6 +57,7 @@ export async function signInWithBrowser({
 	path,
 	host,
 	preferredPort,
+	strictPort = false,
 	authorizeUrl,
 	timeoutMs = 5 * 60_000,
 }: LoopbackOptions): Promise<{ params: URLSearchParams; redirectUri: string }> {
@@ -92,6 +95,12 @@ export async function signInWithBrowser({
 	try {
 		port = await listen(servers[0] as Server, "127.0.0.1", preferredPort ?? 0);
 	} catch {
+		if (strictPort) {
+			throw new DomainError(
+				"INVALID_STATE",
+				`Sign-in needs port ${preferredPort}, which another app is using. Close it and try again.`,
+			);
+		}
 		servers[0] = createServer(handler);
 		port = await listen(servers[0] as Server, "127.0.0.1", 0);
 	}

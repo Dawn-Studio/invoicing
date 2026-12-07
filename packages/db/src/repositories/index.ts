@@ -3,6 +3,7 @@ import { assistantChatRepository } from "./assistant-chats";
 import { catalogRepository } from "./catalog";
 import { clientRepository } from "./clients";
 import { createContext, type RepositoryContext } from "./context";
+import { integrationRepository, paymentLinkRepository } from "./integrations";
 import { invoiceRepository } from "./invoices";
 import { paymentAccountRepository } from "./payment-accounts";
 import { profileRepository } from "./profile";
@@ -22,6 +23,8 @@ export function createRepositories(db: Db, overrides?: Partial<Omit<RepositoryCo
 		settings: settingsRepository(ctx),
 		reports: reportRepository(ctx),
 		assistantChats: assistantChatRepository(ctx),
+		integrations: integrationRepository(ctx),
+		paymentLinks: paymentLinkRepository(ctx),
 	};
 }
 
@@ -29,6 +32,7 @@ export type Repositories = ReturnType<typeof createRepositories>;
 export type { AssistantChat, AssistantChatSummary } from "./assistant-chats";
 export type { CatalogListOptions } from "./catalog";
 export type { ClientListOptions } from "./clients";
+export type { ConnectionInput, PaymentLinkInput } from "./integrations";
 export type { InvoiceListOptions } from "./invoices";
-export type { ExportInvoice, ExportPayment } from "./reports";
+export type { ExportInvoice, ExportPayment, ReportConversion } from "./reports";
 export { lastMonths } from "./reports";

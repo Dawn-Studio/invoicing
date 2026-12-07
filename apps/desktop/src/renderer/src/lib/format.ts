@@ -1,4 +1,4 @@
-import { currencyExponent, fromMinor } from "@dawnstudio/core";
+import { currencyExponent, fromMinor, type MoneyTotal } from "@dawnstudio/core";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
 	day: "numeric",
@@ -30,4 +30,15 @@ export function formatAmount(minor: number, currency: string): string {
 		minimumFractionDigits: digits,
 		maximumFractionDigits: digits,
 	}).format(fromMinor(minor, currency) as Intl.StringNumericLiteral);
+}
+
+/**
+ * "1,200.00 EUR + 300.00 USD": a total kept per currency, written out without adding the
+ * currencies together. "0.00 EUR" (in `fallback`) when it comes to nothing.
+ */
+export function formatMoneyTotal(total: MoneyTotal, fallback: string): string {
+	if (total.amounts.length === 0) return `${formatAmount(0, fallback)} ${fallback}`;
+	return total.amounts
+		.map(({ currency, amount }) => `${formatAmount(amount, currency)} ${currency}`)
+		.join(" + ");
 }

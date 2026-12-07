@@ -1,6 +1,5 @@
 import {
 	AlertDialog,
-	AlertDialogAction,
 	AlertDialogCancel,
 	AlertDialogContent,
 	AlertDialogDescription,
@@ -13,6 +12,7 @@ import { Field, FieldDescription, FieldLabel } from "@dawnstudio/ui/components/f
 import { Input } from "@dawnstudio/ui/components/input";
 import { Panel, PanelBody, PanelHeader, PanelTitle } from "@dawnstudio/ui/components/panel";
 import { Spinner } from "@dawnstudio/ui/components/spinner";
+import { Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import type { Workspace } from "../../../../shared/contract";
@@ -26,7 +26,7 @@ import {
 import { useWorkspaceActions } from "./use-workspace-actions";
 import { WorkspaceAvatar } from "./workspace-avatar";
 
-/** Settings: rename the open workspace, or delete it. */
+/** Settings: rename the open workspace, or delete it completely. */
 export function WorkspacePanel() {
 	const { data } = useWorkspaces();
 	const active = data?.workspaces.find((w) => w.id === data.activeId);
@@ -36,17 +36,16 @@ export function WorkspacePanel() {
 		<WorkspaceForm
 			key={`${active.id}-${active.name}`}
 			workspace={active}
-			canDelete={data.workspaces.length > 1}
+			isOnly={data.workspaces.length === 1}
 		/>
 	);
 }
 
-function WorkspaceForm({ workspace, canDelete }: { workspace: Workspace; canDelete: boolean }) {
+function WorkspaceForm({ workspace, isOnly }: { workspace: Workspace; isOnly: boolean }) {
 	const id = useId();
 	const [name, setName] = useState(workspace.name);
 	const [confirming, setConfirming] = useState(false);
 	const rename = useRenameWorkspace();
-	const actions = useWorkspaceActions();
 	const trimmed = name.trim();
 
 	const onRename = async () => {
@@ -88,44 +87,106 @@ function WorkspaceForm({ workspace, canDelete }: { workspace: Workspace; canDele
 					Each workspace keeps its own business details, clients, invoices and numbering. Switch or
 					add workspaces from the menu at the top of the sidebar.
 				</FieldDescription>
-				{canDelete ? (
-					<div className="flex items-center justify-between gap-4 border-t pt-5">
+				<div className="flex items-center justify-between gap-4 border-t pt-5">
+					<div className="flex flex-col gap-0.5">
+						<span className="text-sm font-medium">Delete workspace</span>
 						<p className="text-sm text-muted-foreground">
-							Deleting moves this workspace's data file to the Trash.
+							Removes everything in it: business details, clients, invoices, integrations and
+							backups.
 						</p>
-						<Button
-							type="button"
-							variant="ghost"
-							className="text-destructive hover:text-destructive"
-							onClick={() => setConfirming(true)}
-						>
-							Delete workspace
-						</Button>
 					</div>
-				) : null}
+					<Button
+						type="button"
+						variant="outline"
+						className="shrink-0 text-destructive hover:text-destructive"
+						onClick={() => setConfirming(true)}
+					>
+						<Trash2 />
+						Delete…
+					</Button>
+				</div>
 			</PanelBody>
-			<AlertDialog open={confirming} onOpenChange={setConfirming}>
-				<AlertDialogContent size="sm">
+			<DeleteWorkspaceDialog
+				workspace={workspace}
+				isOnly={isOnly}
+				open={confirming}
+				onOpenChange={setConfirming}
+			/>
+		</Panel>
+	);
+}
+
+/** Deleting can't be done by a stray click: the workspace's name has to be typed first. */
+function DeleteWorkspaceDialog({
+	workspace,
+	isOnly,
+	open,
+	onOpenChange,
+}: {
+	workspace: Workspace;
+	isOnly: boolean;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
+	const id = useId();
+	const [typed, setTyped] = useState("");
+	const actions = useWorkspaceActions();
+	const matches = typed.trim() === workspace.name.trim();
+
+	return (
+		<AlertDialog
+			open={open}
+			onOpenChange={(next) => {
+				if (actions.pending) return;
+				onOpenChange(next);
+				if (!next) setTyped("");
+			}}
+		>
+			<AlertDialogContent>
+				<form
+					className="contents"
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (matches && !actions.pending) void actions.remove(workspace.id);
+					}}
+				>
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete {workspace.name}?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Its clients, invoices and settings are removed from the app. The data file goes to the
-							Trash, so it can still be recovered from there.
+							Its business details, clients, invoices, payments and settings are removed from the
+							app, its integrations are disconnected, and its data file and backups go to the Trash.{" "}
+							{isOnly
+								? "It's your only workspace, so the app starts over from the welcome screen."
+								: "Another workspace opens in its place."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+					<Field>
+						<FieldLabel htmlFor={id}>
+							<span>
+								Type <span className="font-semibold">{workspace.name}</span> to confirm
+							</span>
+						</FieldLabel>
+						<Input
+							id={id}
+							value={typed}
+							onChange={(event) => setTyped(event.target.value)}
+							autoComplete="off"
+							spellCheck={false}
+							autoFocus
+						/>
+					</Field>
 					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant="destructive"
-							disabled={actions.pending}
-							onClick={() => actions.remove(workspace.id)}
-						>
-							Delete
-						</AlertDialogAction>
+						<AlertDialogCancel type="button" disabled={actions.pending}>
+							Cancel
+						</AlertDialogCancel>
+						<Button type="submit" variant="destructive" disabled={!matches || actions.pending}>
+							{actions.pending ? <Spinner /> : null}
+							Delete workspace
+						</Button>
 					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
-		</Panel>
+				</form>
+			</AlertDialogContent>
+		</AlertDialog>
 	);
 }
 

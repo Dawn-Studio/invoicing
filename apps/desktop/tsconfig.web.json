@@ -5,5 +5,5 @@
 		"tsBuildInfoFile": "./node_modules/.cache/tsconfig.web.tsbuildinfo",
 		"types": ["vite/client"]
 	},
-	"include": ["src/renderer/src", "src/shared"]
+	"include": ["src/renderer/src", "src/shared", "src/mcp-app"]
 }

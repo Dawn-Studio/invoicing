@@ -1,4 +1,4 @@
-import { date, money } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	Closing,
 	Fact,
@@ -27,6 +27,7 @@ export function SidebarTemplate({
 	const ink = onAccent(accent);
 	const soft = ink === "#ffffff" ? "rgba(255,255,255,0.65)" : "rgba(23,23,23,0.6)";
 	const placeholder = placeholderFor(draft);
+	const { t, date, money } = useInvoiceLocale();
 	return (
 		<Sheet branding={branding} stamp={stamp}>
 			<div className="flex flex-1">
@@ -44,32 +45,32 @@ export function SidebarTemplate({
 					</div>
 					<div>
 						<div className="text-[11px] tracking-[0.2em] uppercase" style={{ color: soft }}>
-							Invoice
+							{t.invoice}
 						</div>
 						<div className="mt-1 text-[18px] font-semibold">
 							<InvoiceNumber invoice={invoice} draft={draft} />
 						</div>
 					</div>
-					<Fact label="Issued" labelColor={soft}>
+					<Fact label={t.issued} labelColor={soft}>
 						{date(invoice.issueDate)}
 					</Fact>
-					<Fact label="Due" labelColor={soft}>
+					<Fact label={t.due} labelColor={soft}>
 						{date(invoice.dueDate)}
 					</Fact>
-					<Fact label="Amount due" labelColor={soft}>
+					<Fact label={t.amountDue} labelColor={soft}>
 						<span className="text-[20px] font-semibold tabular-nums">
 							{money(invoice.totals.total, invoice.currency)}
 						</span>
 					</Fact>
 					<div className="mt-auto">
-						<Heading color={soft}>Pay to</Heading>
+						<Heading color={soft}>{t.payTo}</Heading>
 						<PaymentDetails invoice={invoice} draft={draft} labelColor={soft} />
 					</div>
 				</aside>
 				<div className="flex min-w-0 flex-1 flex-col px-10 py-12">
 					<section className="grid grid-cols-2 gap-8">
-						<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
-						<Party label="From" party={invoice.issuer} />
+						<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
+						<Party label={t.from} party={invoice.issuer} />
 					</section>
 					<div className="mt-10">
 						<ItemsTable

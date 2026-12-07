@@ -18,7 +18,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			theme={theme as ToasterProps["theme"]}
 			className="toaster group"
 			toastOptions={{
-				classNames: { toast: "backdrop-blur-2xl backdrop-saturate-[1.8] !shadow-lg" },
+				classNames: { toast: "!shadow-md !rounded-xl !text-[13px] !font-medium" },
 			}}
 			icons={{
 				success: <CircleCheckIcon className="size-4" />,
@@ -29,10 +29,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			}}
 			style={
 				{
-					"--normal-bg": "color-mix(in oklab, var(--popover) 72%, transparent)",
+					"--normal-bg": "var(--popover)",
 					"--normal-text": "var(--popover-foreground)",
 					"--normal-border": "var(--border)",
-					"--border-radius": "var(--radius)",
+					"--border-radius": "calc(var(--radius) * 1.4)",
 				} as React.CSSProperties
 			}
 			{...props}

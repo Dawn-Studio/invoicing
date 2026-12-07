@@ -1,4 +1,5 @@
-import { addressLines, date } from "./format";
+import { addressLines } from "./format";
+import { useInvoiceLocale } from "./i18n";
 import {
 	Closing,
 	InvoiceNumber,
@@ -23,6 +24,7 @@ export function CorporateTemplate({
 	const accent = branding.accentColor;
 	const ink = onAccent(accent);
 	const placeholder = placeholderFor(draft);
+	const { t, date } = useInvoiceLocale();
 	const { issuer } = invoice;
 	const cell = "border border-neutral-300 px-3 py-1.5";
 	return (
@@ -43,20 +45,24 @@ export function CorporateTemplate({
 					{addressLines(issuer.address).map((line) => (
 						<span key={line}>{line}</span>
 					))}
-					{issuer.taxId ? <span>Tax ID {issuer.taxId}</span> : null}
+					{issuer.taxId ? (
+						<span>
+							{t.taxId} {issuer.taxId}
+						</span>
+					) : null}
 				</div>
 			</header>
 			<div
 				className="mt-8 flex items-end justify-between gap-8 border-b-2 pb-3"
 				style={{ borderColor: accent }}
 			>
-				<h1 className="text-[26px] font-semibold tracking-tight">Invoice</h1>
+				<h1 className="text-[26px] font-semibold tracking-tight">{t.invoice}</h1>
 				<table className="border-collapse text-[12px]">
 					<tbody>
 						<tr>
-							<th className={`${cell} bg-neutral-100 text-left font-medium`}>Number</th>
-							<th className={`${cell} bg-neutral-100 text-left font-medium`}>Date</th>
-							<th className={`${cell} bg-neutral-100 text-left font-medium`}>Due</th>
+							<th className={`${cell} bg-neutral-100 text-left font-medium`}>{t.number}</th>
+							<th className={`${cell} bg-neutral-100 text-left font-medium`}>{t.date}</th>
+							<th className={`${cell} bg-neutral-100 text-left font-medium`}>{t.due}</th>
 						</tr>
 						<tr>
 							<td className={`${cell} font-mono`}>
@@ -69,7 +75,7 @@ export function CorporateTemplate({
 				</table>
 			</div>
 			<section className="mt-8">
-				<Party label="Bill to" party={invoice.client} empty={placeholder("Choose a client")} />
+				<Party label={t.billTo} party={invoice.client} empty={placeholder("Choose a client")} />
 			</section>
 			<div className="mt-8">
 				<ItemsTable
