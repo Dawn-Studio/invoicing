@@ -1,0 +1,213 @@
+---
+import type { GetStaticPaths } from "astro";
+import { ArrowLeft, ArrowUpRight, Download, ShieldCheck } from "lucide-react";
+import { AssistantDemo, McpDemo } from "../../components/demos/ai-demos";
+import { ChatDemo, EmailDemo, PaymentDemo } from "../../components/demos/integration-demos";
+import Frame from "../../components/frame.astro";
+import GridFill from "../../components/grid-fill.astro";
+import IntegrationCard from "../../components/integration-card.astro";
+import { IntegrationTile } from "../../components/integration-mark";
+import { Reveal } from "../../components/reveal";
+import { categoryOf, INTEGRATIONS, type Integration, integration } from "../../integrations";
+import BaseLayout from "../../layouts/base-layout.astro";
+
+export const getStaticPaths = (() =>
+	INTEGRATIONS.map((item) => ({
+		params: { slug: item.slug },
+		props: { item },
+	}))) satisfies GetStaticPaths;
+
+const { item } = Astro.props as { item: Integration };
+const category = categoryOf(item.category);
+const related = item.related.map(integration);
+const sender: Record<string, string> = {
+	gmail: "dawnstudio@gmail.com",
+	outlook: "maja@dawnstudio.onmicrosoft.com",
+	smtp: "hello@dawn.studio",
+	resend: "billing@dawn.studio",
+};
+const commands = {
+	code: 'claude mcp add --transport http --scope user invoicing http://127.0.0.1:47823/mcp --header "Authorization: Bearer ••••"',
+};
+---
+
+<BaseLayout
+	title={`${item.name} integration`}
+	description={`${item.summary} ${item.intro.split(". ")[0]}.`}
+>
+	<Frame inner="flex items-center gap-2 px-5 py-3 text-sm sm:px-10 lg:px-14" marks={false}>
+		<a
+			href="/integrations"
+			class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&_svg]:size-3.5"
+		>
+			<ArrowLeft />
+			Integrations
+		</a>
+		<span class="text-border">/</span>
+		<a href={`/integrations?category=${item.category}`} class="text-muted-foreground transition-colors hover:text-foreground">
+			{category?.label}
+		</a>
+		<span class="text-border">/</span>
+		<span>{item.name}</span>
+	</Frame>
+
+	<Frame inner="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+		<div class="flex flex-col justify-center gap-8 px-5 py-16 sm:px-10 lg:px-14 lg:py-24">
+			<Reveal client:load>
+				<div class="flex flex-col gap-6">
+					<IntegrationTile mark={item.mark} size="lg" />
+					<p class="flex items-center gap-2 font-mono text-[0.6875rem] tracking-[0.12em] text-muted-foreground uppercase">
+						<span class="size-1.5 rounded-[1px] bg-brand-ink"></span>
+						{item.name}
+						<span class="text-border">/</span>
+						{category?.label}
+					</p>
+					<h1 class="text-[clamp(2.25rem,5.5vw,3.5rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance">
+						{item.headline}
+					</h1>
+					<p class="max-w-lg text-[1.0625rem] leading-relaxed text-pretty text-muted-foreground">
+						{item.intro}
+					</p>
+					<div class="flex flex-wrap gap-2.5">
+						<a
+							href="/download"
+							class="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-[filter] hover:brightness-110 [&_svg]:size-4"
+						>
+							<Download />
+							Download Invoicing
+						</a>
+						{
+							item.docs ? (
+								<a
+									href={item.docs.href}
+									class="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium transition-colors hover:bg-accent [&_svg]:size-4"
+								>
+									{item.docs.label}
+									<ArrowUpRight />
+								</a>
+							) : null
+						}
+					</div>
+				</div>
+			</Reveal>
+		</div>
+		<div class="panel-stage flex flex-col justify-center gap-4 border-t px-4 py-14 sm:px-10 lg:border-t-0 lg:border-l lg:px-12 lg:py-20">
+			<Reveal client:load delay={0.1} y={32}>
+				{item.demo === "email" ? (
+					<EmailDemo name={item.name} mark={item.mark} from={sender[item.slug] ?? "hello@dawn.studio"} />
+				) : item.demo === "chat" ? (
+					<ChatDemo />
+				) : item.demo === "payment" ? (
+					<PaymentDemo />
+				) : item.demo === "assistant" ? (
+					<AssistantDemo client:visible provider={item.slug === "openrouter" ? "openrouter" : "chatgpt"} />
+				) : (
+					<McpDemo client:visible />
+				)}
+			</Reveal>
+			{
+				item.demo === "mcp" ? (
+					<div class="overflow-hidden rounded-xl border bg-card font-mono text-[0.75rem]">
+						<p class="border-b px-4 py-2 text-[0.6875rem] tracking-[0.08em] text-muted-foreground uppercase">
+							Claude Code
+						</p>
+						<pre class="overflow-x-auto px-4 py-3 leading-relaxed whitespace-pre-wrap break-all"><span class="text-muted-foreground select-none">$ </span>{commands.code}</pre>
+					</div>
+				) : null
+			}
+		</div>
+	</Frame>
+
+	<Frame label="What you can do">
+		<div class="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+			{
+				item.features.map((feature, index) => (
+					<div class="flex flex-col gap-2 bg-background px-6 py-10 sm:px-8 lg:py-12">
+						<span class="font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
+							{String(index + 1).padStart(2, "0")}
+						</span>
+						<h2 class="mt-3 font-medium">{feature.title}</h2>
+						<p class="text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground">{feature.body}</p>
+					</div>
+				))
+			}
+		</div>
+	</Frame>
+
+	<Frame inner="grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+		<div class="flex flex-col gap-8 px-5 py-16 sm:px-10 lg:px-14 lg:py-20">
+			<h2 class="text-[1.75rem] leading-[1.08] font-semibold tracking-[-0.035em] sm:text-[2.25rem]">
+				Set it up
+			</h2>
+			<ol class="flex flex-col gap-4">
+				{
+					item.steps.map((step, index) => (
+						<li class="flex gap-3.5 text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground">
+							<span class="flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-[0.6875rem] text-foreground">
+								{index + 1}
+							</span>
+							<span class="pt-0.5">{step}</span>
+						</li>
+					))
+				}
+			</ol>
+			<div class="mt-4 flex flex-col gap-4 border-t pt-8">
+				<h3 class="flex items-center gap-2 font-medium [&_svg]:size-4 [&_svg]:text-brand-ink">
+					<ShieldCheck />
+					Access and privacy
+				</h3>
+				<ul class="flex flex-col gap-3">
+					{
+						item.access.map((line) => (
+							<li class="flex gap-3 text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground">
+								<span class="mt-[0.6rem] size-1 shrink-0 rounded-full bg-brand-ink" />
+								{line}
+							</li>
+						))
+					}
+				</ul>
+			</div>
+		</div>
+		<div class="panel-stage border-t px-4 py-16 sm:px-10 lg:border-t-0 lg:border-l lg:px-12 lg:py-20">
+			<div class="rounded-xl border bg-card font-mono text-[0.8125rem] lg:sticky lg:top-[calc(var(--header)+2rem)]">
+				<div class="flex items-center gap-3 border-b px-5 py-4">
+					<IntegrationTile mark={item.mark} size="sm" />
+					<div>
+						<p class="text-[0.6875rem] tracking-[0.12em] text-muted-foreground uppercase">At a glance</p>
+						<p class="font-sans text-[0.9375rem] font-medium">{item.name}</p>
+					</div>
+				</div>
+				<dl class="flex flex-col px-5 py-3">
+					{
+						[["Category", category?.label ?? ""], ...item.facts].map(([label, value]) => (
+							<div class="flex items-baseline gap-3 py-2">
+								<dt class="shrink-0 text-muted-foreground">{label}</dt>
+								<span aria-hidden="true" class="min-w-4 flex-1 border-b border-dotted border-foreground/20" />
+								<dd class="shrink-0 text-right">{value}</dd>
+							</div>
+						))
+					}
+				</dl>
+			</div>
+		</div>
+	</Frame>
+
+	<Frame>
+		<div class="flex items-end justify-between gap-6 px-5 pt-16 pb-8 sm:px-10 lg:px-14 lg:pt-20">
+			<h2 class="text-[1.75rem] leading-[1.08] font-semibold tracking-[-0.035em] sm:text-[2.25rem]">
+				More integrations
+			</h2>
+			<a
+				href="/integrations"
+				class="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground [&_svg]:size-3.5"
+			>
+				See all
+				<ArrowUpRight />
+			</a>
+		</div>
+		<div class="grid gap-px border-t bg-border sm:grid-cols-2 lg:grid-cols-3">
+			{related.map((other) => <IntegrationCard integration={other} showCategory />)}
+			<GridFill count={related.length} />
+		</div>
+	</Frame>
+</BaseLayout>

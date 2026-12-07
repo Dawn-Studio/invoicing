@@ -6,6 +6,7 @@ import Logo from "./logo.astro";
 const path = Astro.url.pathname.replace(/\.html$/, "");
 const links = [
 	{ href: "/#product", label: "Product" },
+	{ href: "/integrations", label: "Integrations" },
 	{ href: "/#own", label: "Local-first" },
 	{ href: "/#tour", label: "Tour" },
 	{ href: "/download", label: "Download" },
@@ -26,7 +27,7 @@ const links = [
 						href={link.href}
 						class:list={[
 							"rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-							path === link.href && "text-foreground",
+							(path === link.href || path.startsWith(`${link.href}/`)) && "text-foreground",
 						]}
 					>
 						{link.label}

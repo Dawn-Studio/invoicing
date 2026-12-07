@@ -14,6 +14,8 @@ import {
 } from "@dawnstudio/ui/components/dialog";
 import {
 	ArrowUpRight,
+	Blocks,
+	Bot,
 	Check,
 	Download,
 	FileClock,
@@ -24,6 +26,7 @@ import {
 	Moon,
 	Sparkles,
 	Sun,
+	Terminal,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -81,6 +84,9 @@ export function SiteCommand() {
 
 	const pages = [
 		{ label: "Features", href: "/#features", icon: Sparkles },
+		{ label: "AI assistant", href: "/#ai", icon: Bot },
+		{ label: "Claude and MCP", href: "/integrations/claude", icon: Terminal },
+		{ label: "Integrations", href: "/integrations", icon: Blocks },
 		{ label: "Take the tour", href: "/#tour", icon: MonitorPlay },
 		{ label: "Make it yours", href: "/#palettes", icon: LayoutGrid },
 		{ label: "Download", href: "/download", icon: Download },

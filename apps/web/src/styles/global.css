@@ -119,3 +119,13 @@ html {
 		box-shadow: 0 40px 100px -30px rgb(0 0 0 / 0.9);
 	}
 }
+
+/* The sticky header's height (it gains a row of links on phones). Pinned sections sit under it. */
+:root {
+	--header: 6.125rem;
+}
+@media (min-width: 48rem) {
+	:root {
+		--header: 3.5rem;
+	}
+}
