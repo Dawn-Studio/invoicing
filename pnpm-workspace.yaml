@@ -2,11 +2,15 @@ packages:
   - apps/*
   - packages/*
 
+# electron-winstaller is only used for Squirrel.Windows; we ship NSIS installers.
+# better-sqlite3 ships Node-API prebuilds for every platform, which the app uses as is. Don't
+# compile it: a compiled build/Release binary takes precedence over the prebuilds (so a Mac
+# would put its own architecture's binary in both Mac apps), and Windows runners can't build it.
 ignoredBuiltDependencies:
+  - better-sqlite3
   - electron-winstaller
 
 onlyBuiltDependencies:
-  - better-sqlite3
   - electron
   - esbuild
   - sharp

@@ -130,16 +130,20 @@ jobs:
           CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
           APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
           APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
+        # An empty CSC_LINK isn't "no certificate" to electron-builder: it resolves it as a path
+        # (the working directory) and fails, so drop the variables when there's no secret.
         # The publish settings also go into app-update.yml, which tells the installed app
         # where to look for updates.
-        run: >
-          pnpm exec electron-builder ${{ matrix.target }} --publish always
-          -c.publish.provider=github
-          -c.publish.owner=${{ github.repository_owner }}
-          -c.publish.repo=${{ github.event.repository.name }}
-          -c.publish.releaseType=draft
-          -c.extraMetadata.homepage=https://github.com/${{ github.repository }}
-          ${MAC_SIGN_ARGS:-}
+        run: |
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
+          if [ -z "$APPLE_API_KEY_ID" ]; then unset APPLE_API_KEY_ID APPLE_API_ISSUER; fi
+          pnpm exec electron-builder ${{ matrix.target }} --publish always \
+            -c.publish.provider=github \
+            -c.publish.owner=${{ github.repository_owner }} \
+            -c.publish.repo=${{ github.event.repository.name }} \
+            -c.publish.releaseType=draft \
+            -c.extraMetadata.homepage=https://github.com/${{ github.repository }} \
+            ${MAC_SIGN_ARGS:-}
 
   # Only once every platform has uploaded: a half-filled release would point installed apps
   # at files that aren't there.
