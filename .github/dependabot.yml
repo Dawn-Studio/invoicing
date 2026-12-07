@@ -1,0 +1,26 @@
+version: 2
+updates:
+  # Grouped into one PR per week, so updates don't bury real contributions.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # Electron majors change runtime behaviour and get upgraded by hand.
+    ignore:
+      - dependency-name: electron
+        update-types: ["version-update:semver-major"]
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [dependencies]

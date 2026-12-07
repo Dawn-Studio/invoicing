@@ -500,9 +500,10 @@ describe("database file", () => {
 				},
 			}),
 		).toThrow("disk full");
-		expect(
-			openDatabase({ file: other, migrationsFolder: older, beforeMigrate }).integrityCheck(),
-		).toBe("ok");
+		// Closed before the test ends: Windows can't delete a file that's still open.
+		const unmigrated = openDatabase({ file: other, migrationsFolder: older, beforeMigrate });
+		expect(unmigrated.integrityCheck()).toBe("ok");
+		unmigrated.close();
 	});
 
 	it("refuses data written by a newer version of the app", () => {

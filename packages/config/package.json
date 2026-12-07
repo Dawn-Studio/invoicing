@@ -2,6 +2,7 @@
 	"name": "@dawnstudio/config",
 	"version": "0.0.0",
 	"private": true,
+	"license": "MIT",
 	"files": [
 		"tsconfig.*.json"
 	],

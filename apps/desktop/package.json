@@ -3,6 +3,7 @@
 	"productName": "Invoicing",
 	"version": "0.0.1",
 	"private": true,
+	"license": "MIT",
 	"description": "Invoicing by Dawn Studio",
 	"author": "Dawn Studio",
 	"main": "./out/main/index.js",
