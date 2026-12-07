@@ -55,7 +55,7 @@ export function Tour({ shots, number }: { shots: TourShot[]; number: string }) {
 	return (
 		<div ref={ref} className="relative" style={{ height: `calc(100svh + ${distance}px)` }}>
 			<div className="sticky top-[var(--header)] flex h-[calc(100svh-var(--header))] flex-col overflow-hidden">
-				<div className="mx-auto flex w-full max-w-6xl items-end justify-between gap-6 border-x px-5 pt-10 pb-8 sm:px-10 lg:px-14 lg:pt-14">
+				<div className="mx-auto flex w-full max-w-page items-end justify-between gap-6 px-5 pt-10 pb-8 sm:px-10 lg:px-14 lg:pt-14">
 					<div className="flex flex-col gap-4">
 						<p className="flex items-center gap-2 font-mono text-[0.6875rem] tracking-[0.12em] text-muted-foreground uppercase">
 							<span className="size-1.5 rounded-[1px] bg-brand-ink" />
@@ -130,7 +130,7 @@ export function Tour({ shots, number }: { shots: TourShot[]; number: string }) {
 						))}
 					</motion.div>
 				</div>
-				<div className="mx-auto w-full max-w-6xl border-x px-5 pb-8 sm:px-10 lg:px-14">
+				<div className="mx-auto w-full max-w-page px-5 pb-8 sm:px-10 lg:px-14">
 					<span className="block h-px bg-border">
 						<motion.span className="block h-full origin-left bg-primary" style={{ scaleX: bar }} />
 					</span>

@@ -26,7 +26,7 @@ export function Hero({ version }: { version?: string }) {
 	const reduced = useReducedMotion();
 	return (
 		<section className="relative border-b">
-			<div className="relative mx-auto max-w-6xl border-x">
+			<div className="relative mx-auto max-w-page">
 				<div className="relative flex min-h-[calc(100svh-var(--header))] flex-col">
 					<SpotlightGrid />
 					<div
@@ -91,11 +91,8 @@ export function Hero({ version }: { version?: string }) {
 						className="relative grid grid-cols-2 border-t bg-background/60 font-mono text-[0.6875rem] tracking-[0.08em] text-muted-foreground uppercase backdrop-blur-sm sm:grid-cols-4"
 						aria-label="Highlights"
 					>
-						{FACTS.map((fact, index) => (
-							<li
-								key={fact}
-								className={`flex items-center gap-2 px-5 py-6 sm:px-8 lg:py-7 ${index % 2 === 1 ? "border-l" : ""} ${index > 1 ? "border-t sm:border-t-0" : ""} ${index === 2 ? "sm:border-l" : ""}`}
-							>
+						{FACTS.map((fact) => (
+							<li key={fact} className="flex items-center gap-2 px-5 py-6 sm:px-8 lg:py-7">
 								<span className="size-1 rounded-full bg-brand-ink" />
 								{fact}
 							</li>

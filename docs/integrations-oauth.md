@@ -28,7 +28,7 @@ PKCE refresh tokens expire after 30 days without use, so a Slack connection left
 
 Resend accepts the URL of a client metadata document as the client id. The document is `apps/web/public/oauth/resend.json`; the landing site serves it.
 
-1. Check `client_id` in that file is the exact URL it will be served from (`https://invoicing.dawn.studio/oauth/resend.json` while the domain is the placeholder in `apps/web/src/site.ts`).
+1. Check `client_id` in that file is the exact URL it will be served from (`https://invoicing.dawnstudio.co/oauth/resend.json`, the domain in `apps/web/src/site.ts`).
 2. Deploy the site, and check the URL returns the JSON with a 200 and no redirect.
 3. Put the same URL in `OAUTH_CLIENTS.resend`.
 

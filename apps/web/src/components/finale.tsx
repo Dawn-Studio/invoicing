@@ -29,15 +29,7 @@ export function Finale() {
 
 	return (
 		<section ref={ref} className="relative overflow-hidden border-b">
-			<div className="relative mx-auto flex min-h-[calc(100svh-var(--header))] max-w-6xl flex-col border-x">
-				<span
-					aria-hidden="true"
-					className="frame-mark -top-px -left-px -translate-x-1/2 -translate-y-1/2"
-				/>
-				<span
-					aria-hidden="true"
-					className="frame-mark -top-px -right-px translate-x-1/2 -translate-y-1/2"
-				/>
+			<div className="relative mx-auto flex min-h-[calc(100svh-var(--header))] max-w-page flex-col">
 				<SpotlightGrid fade="radial-gradient(ellipse at 50% 85%, black, transparent 70%)" />
 				<div
 					aria-hidden="true"

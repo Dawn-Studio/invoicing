@@ -147,7 +147,7 @@ Installable on macOS, Windows and Linux without an Apple Developer account.
 
 - ✅ Unsigned macOS `.dmg` + `.zip`, Apple silicon and Intel as separate builds (one Mac builds both: better-sqlite3's Node-API prebuilds need no rebuild, `npmRebuild: false`)
 - ✅ Windows NSIS installer (unsigned, x64) and Linux AppImage + `.deb` (x64); each package carries only its OS's SQLite binaries
-- ✅ Release pipeline (`.github/workflows/release.yml`): a `v*` tag checks the version, lints/tests, creates one draft release and uploads the macOS, Windows and Linux builds; publishing the draft releases it. Steps in `docs/releasing.md`
+- ✅ Release pipeline (`.github/workflows/release.yml`): every push to `main` whose `apps/desktop/package.json` version has no published release lints/tests, creates one draft release, uploads the macOS, Windows and Linux builds and publishes it (tagging the commit `v<version>`); pushes without a version bump skip it. Steps in `docs/releasing.md`
 - ✅ Updates via electron-updater from GitHub Releases: Windows and AppImage download in the background and install on restart; macOS (unsigned) and `.deb` show "update available" with a link to the release. Checked 15 s after launch and every 6 hours, or from _Check for Updates…_ (app/Help menu) and Settings → About; a toast and a sidebar notice when one is found. A git-ignored `dev-app-update.yml` turns it on in development
 - 🔮 Developer ID signing + notarization, macOS auto-update
 
@@ -161,7 +161,7 @@ Astro site in `apps/web`, sharing the app's design tokens and motion presets fro
 - ✅ Download page: reads the latest GitHub release in the browser, highlights the visitor's platform, lists every build with sizes, falls back to the releases page; first-launch steps for unsigned macOS/Windows builds and Linux
 - ✅ SEO: canonical URLs, Open Graph/Twitter cards (`public/og.png`), JSON-LD, sitemap, robots.txt, favicons; 404 page (noindex)
 - ✅ Changelog page from Markdown entries (`src/content/changelog`)
-- ⬜ Domain: `invoicing.dawn.studio` is a placeholder until decided; hosting not set up (repo is `Dawn-Studio/invoicing`)
+- ✅ Domain and hosting: `invoicing.dawnstudio.co` on Cloudflare Pages (free plan), project `dawnstudio-invoicing`
 
 ### E13 · Integrations 🟡
 

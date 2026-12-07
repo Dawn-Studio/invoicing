@@ -28,7 +28,7 @@ export function Manifesto({ number }: { number: string }) {
 	return (
 		<div ref={ref} className="relative h-[280svh]">
 			<div className="sticky top-[var(--header)] h-[calc(100svh-var(--header))] overflow-hidden">
-				<div className="mx-auto flex h-full max-w-6xl flex-col justify-between border-x px-5 py-10 sm:px-10 lg:px-14 lg:py-16">
+				<div className="mx-auto flex h-full max-w-page flex-col justify-between px-5 py-10 sm:px-10 lg:px-14 lg:py-16">
 					<p className="flex items-center gap-2 font-mono text-[0.6875rem] tracking-[0.12em] text-muted-foreground uppercase">
 						<span className="size-1.5 rounded-[1px] bg-brand-ink" />
 						<span className="tabular-nums">{number}</span>

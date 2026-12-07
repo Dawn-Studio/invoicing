@@ -2,6 +2,11 @@
 
 @source "../";
 
+/* The width of the page's content column (max-w-page): wide enough for big monitors. */
+@theme {
+	--container-page: 85rem;
+}
+
 /* Long-form text (the changelog). Small on purpose; no typography plugin needed. */
 .prose {
 	color: var(--muted-foreground);
@@ -59,19 +64,6 @@
 	font-weight: 600;
 }
 
-/* A small cross where a section's hairline meets the frame's rails (components/frame.astro). */
-.frame-mark {
-	position: absolute;
-	z-index: 1;
-	width: 11px;
-	height: 11px;
-	pointer-events: none;
-	background:
-		linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 1px 100% no-repeat,
-		linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 100% 1px no-repeat;
-	opacity: 0.55;
-}
-
 /* Where a working piece of the UI sits: a faint dot grid on a slightly sunken surface. */
 .panel-stage {
 	background-color: color-mix(in oklab, var(--muted) 45%, var(--background));
@@ -83,6 +75,14 @@
 }
 .dark .panel-stage {
 	background-color: color-mix(in oklab, var(--card) 55%, var(--background));
+}
+/* On wide screens it's an inset, rounded surface rather than a block running into the edge. */
+@media (min-width: 64rem) {
+	.panel-stage {
+		margin: 1.25rem;
+		border-top-width: 0;
+		border-radius: 1.25rem;
+	}
 }
 
 /* The currency strip on the home page. */

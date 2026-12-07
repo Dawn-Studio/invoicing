@@ -4,7 +4,6 @@ import { ArrowLeft, ArrowUpRight, Download, ShieldCheck } from "lucide-react";
 import { AssistantDemo, McpDemo } from "../../components/demos/ai-demos";
 import { ChatDemo, EmailDemo, PaymentDemo } from "../../components/demos/integration-demos";
 import Frame from "../../components/frame.astro";
-import GridFill from "../../components/grid-fill.astro";
 import IntegrationCard from "../../components/integration-card.astro";
 import { IntegrationTile } from "../../components/integration-mark";
 import { Reveal } from "../../components/reveal";
@@ -35,7 +34,7 @@ const commands = {
 	title={`${item.name} integration`}
 	description={`${item.summary} ${item.intro.split(". ")[0]}.`}
 >
-	<Frame inner="flex items-center gap-2 px-5 py-3 text-sm sm:px-10 lg:px-14" marks={false}>
+	<Frame inner="flex items-center gap-2 px-5 py-3 text-sm sm:px-10 lg:px-14">
 		<a
 			href="/integrations"
 			class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&_svg]:size-3.5"
@@ -91,7 +90,7 @@ const commands = {
 				</div>
 			</Reveal>
 		</div>
-		<div class="panel-stage flex flex-col justify-center gap-4 border-t px-4 py-14 sm:px-10 lg:border-t-0 lg:border-l lg:px-12 lg:py-20">
+		<div class="panel-stage flex flex-col justify-center gap-4 border-t px-4 py-14 sm:px-10 lg:border-t-0 lg:px-12 lg:py-20">
 			<Reveal client:load delay={0.1} y={32}>
 				{item.demo === "email" ? (
 					<EmailDemo name={item.name} mark={item.mark} from={sender[item.slug] ?? "hello@dawn.studio"} />
@@ -119,10 +118,10 @@ const commands = {
 	</Frame>
 
 	<Frame label="What you can do">
-		<div class="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+		<div class="grid gap-3 px-5 py-16 sm:grid-cols-2 sm:px-10 lg:grid-cols-4 lg:px-14 lg:py-20">
 			{
 				item.features.map((feature, index) => (
-					<div class="flex flex-col gap-2 bg-background px-6 py-10 sm:px-8 lg:py-12">
+					<div class="flex flex-col gap-2 rounded-2xl bg-muted/45 p-6 sm:p-7 dark:bg-card">
 						<span class="font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
 							{String(index + 1).padStart(2, "0")}
 						</span>
@@ -168,7 +167,7 @@ const commands = {
 				</ul>
 			</div>
 		</div>
-		<div class="panel-stage border-t px-4 py-16 sm:px-10 lg:border-t-0 lg:border-l lg:px-12 lg:py-20">
+		<div class="panel-stage border-t px-4 py-16 sm:px-10 lg:border-t-0 lg:px-12 lg:py-20">
 			<div class="rounded-xl border bg-card font-mono text-[0.8125rem] lg:sticky lg:top-[calc(var(--header)+2rem)]">
 				<div class="flex items-center gap-3 border-b px-5 py-4">
 					<IntegrationTile mark={item.mark} size="sm" />
@@ -205,9 +204,8 @@ const commands = {
 				<ArrowUpRight />
 			</a>
 		</div>
-		<div class="grid gap-px border-t bg-border sm:grid-cols-2 lg:grid-cols-3">
+		<div class="grid gap-3 px-5 pb-20 sm:grid-cols-2 sm:px-10 lg:grid-cols-3 lg:px-14 lg:pb-28">
 			{related.map((other) => <IntegrationCard integration={other} showCategory />)}
-			<GridFill count={related.length} />
 		</div>
 	</Frame>
 </BaseLayout>

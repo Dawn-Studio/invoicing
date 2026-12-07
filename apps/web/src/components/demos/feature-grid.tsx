@@ -14,10 +14,10 @@ import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { type Status, StatusBadge, UnitTag } from "../app/views";
 
-/** Six things the app does, in cells that share hairlines, each with a small piece of the UI. */
+/** Six things the app does, as cards, each with a small piece of the UI. */
 export function FeatureGrid() {
 	return (
-		<div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
+		<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 			<Cell
 				icon={FileText}
 				title="Branded PDF invoices"
@@ -76,8 +76,8 @@ function Cell({
 	children: ReactNode;
 }) {
 	return (
-		<div className="group flex flex-col bg-background">
-			<div className="relative flex h-60 items-center justify-center overflow-hidden border-b bg-muted/30 px-6 dark:bg-card/40">
+		<div className="group flex flex-col rounded-2xl bg-muted/45 p-2 dark:bg-card">
+			<div className="relative flex h-56 items-center justify-center overflow-hidden rounded-xl bg-background px-6">
 				<div
 					aria-hidden="true"
 					className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(var(--border)_1px,transparent_1.2px)] [background-size:14px_14px]"
@@ -86,7 +86,7 @@ function Cell({
 					{children}
 				</div>
 			</div>
-			<div className="flex flex-col gap-2 px-6 py-7 sm:px-8 sm:py-8">
+			<div className="flex flex-col gap-2 px-4 pt-5 pb-4 sm:px-5">
 				<h3 className="flex items-center gap-2 font-medium">
 					<Icon className="size-4 text-brand-ink" />
 					{title}

@@ -91,9 +91,9 @@ export function Lifecycle({ number }: { number: string }) {
 	return (
 		<div ref={ref} className="relative h-[500svh]">
 			<div className="sticky top-[var(--header)] h-[calc(100svh-var(--header))] overflow-hidden">
-				<div className="mx-auto grid h-full max-w-6xl grid-rows-[auto_minmax(0,1fr)] border-x lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-1">
+				<div className="mx-auto grid h-full max-w-page grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-1">
 					{/* The words: which step, what it means, and how far along. */}
-					<div className="flex flex-col gap-6 border-b px-5 pt-8 pb-6 sm:px-10 lg:justify-between lg:gap-10 lg:border-r lg:border-b-0 lg:px-14 lg:py-16">
+					<div className="flex flex-col gap-6 border-b px-5 pt-8 pb-6 sm:px-10 lg:justify-between lg:gap-10 lg:border-b-0 lg:px-14 lg:py-16">
 						<p className="flex items-center gap-2 font-mono text-[0.6875rem] tracking-[0.12em] text-muted-foreground uppercase">
 							<span className="size-1.5 rounded-[1px] bg-brand-ink" />
 							<span className="tabular-nums">{number}</span>

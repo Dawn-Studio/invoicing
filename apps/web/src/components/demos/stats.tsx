@@ -8,12 +8,12 @@ const STATS = [
 	{ value: 3, unit: "OS", label: "macOS, Windows and Linux", code: "PLAT" },
 ];
 
-/** Key figures in cells that share hairlines, like a terminal's quote board. */
+/** Key figures in a row, like a terminal's quote board. */
 export function Stats() {
 	const ref = useRef<HTMLDivElement>(null);
 	const visible = useVisible(ref, true);
 	return (
-		<div ref={ref} className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+		<div ref={ref} className="grid grid-cols-2 lg:grid-cols-4">
 			{STATS.map((stat, index) => (
 				<Stat key={stat.label} {...stat} visible={visible} delay={index * 0.12} />
 			))}
@@ -38,7 +38,7 @@ function Stat({
 }) {
 	const current = useCountUp(value, visible, 1.4 + delay);
 	return (
-		<div className="flex flex-col gap-12 bg-background px-5 py-10 sm:px-8 sm:py-12 lg:py-16">
+		<div className="flex flex-col gap-12 px-5 py-10 sm:px-8 sm:py-12 lg:py-16">
 			<p className="flex items-center justify-between font-mono text-[0.6875rem] tracking-[0.1em] text-muted-foreground uppercase">
 				{code}
 				<span className="size-1.5 rounded-full bg-brand-ink" />
