@@ -20,8 +20,8 @@
 		"package:linux": "turbo run package:linux --filter=@dawnstudio/desktop"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.4",
-		"turbo": "^2.11.10",
+		"@biomejs/biome": "2.6.10",
+		"turbo": "^2.11.13",
 		"typescript": "~6.0.3"
 	},
 	"homepage": "https://invoicing.dawnstudio.co",
