@@ -13,13 +13,13 @@
 	},
 	"dependencies": {
 		"@dawnstudio/core": "workspace:*",
-		"nodemailer": "10.5.0",
+		"nodemailer": "10.6.3",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@dawnstudio/config": "workspace:*",
 		"@types/node": "^24",
 		"typescript": "~6.0.3",
-		"vitest": "^5.1.0"
+		"vitest": "^5.1.2"
 	}
 }
